@@ -32,6 +32,8 @@ import app.loadout.debug.LinkResult
 import app.loadout.debug.LinkStep
 import app.loadout.debug.PairingService
 import app.loadout.device.DeviceDetector
+import app.loadout.install.BiosHookup
+import app.loadout.install.BiosView
 import app.loadout.install.EsdeHookup
 import app.loadout.install.EsdeView
 import app.loadout.install.InstallManager
@@ -56,6 +58,7 @@ private sealed interface Screen {
     data object Review : Screen
     data object Theme : Screen
     data object Esde : Screen
+    data object Bios : Screen
     data object Settings : Screen
     data object Link : Screen
 }
@@ -103,6 +106,9 @@ fun LoadoutApp(catalog: Catalog, resumeCount: Int, crashReport: String?, onCrash
     var esdeView by remember { mutableStateOf<EsdeView>(EsdeView.Loading) }
     var esdeMessage by remember { mutableStateOf<String?>(null) }
     var esdeReload by remember { mutableIntStateOf(0) }
+    var biosView by remember { mutableStateOf<BiosView>(BiosView.Loading) }
+    var biosMessage by remember { mutableStateOf<String?>(null) }
+    var biosReload by remember { mutableIntStateOf(0) }
     var settingsView by remember { mutableStateOf<SettingsView>(SettingsView.Loading) }
     var settingsMessage by remember { mutableStateOf<String?>(null) }
     var settingsReload by remember { mutableIntStateOf(0) }
@@ -207,7 +213,7 @@ fun LoadoutApp(catalog: Catalog, resumeCount: Int, crashReport: String?, onCrash
 
     BackHandler(enabled = screen != Screen.Detect) {
         val current = screen
-        if (current == Screen.Settings) {
+        if (current == Screen.Settings || current == Screen.Bios) {
             leaveSettings()
             return@BackHandler
         }
@@ -340,6 +346,11 @@ fun LoadoutApp(catalog: Catalog, resumeCount: Int, crashReport: String?, onCrash
                     esdeMessage = null
                     screen = Screen.Esde
                 },
+                onBios = {
+                    biosView = BiosView.Loading
+                    biosMessage = null
+                    screen = Screen.Bios
+                },
                 onSettings = {
                     settingsView = SettingsView.Loading
                     settingsMessage = null
@@ -388,6 +399,31 @@ fun LoadoutApp(catalog: Catalog, resumeCount: Int, crashReport: String?, onCrash
                     }
                 },
                 onBack = { screen = Screen.Review },
+            )
+        }
+
+        Screen.Bios -> {
+            val picks = catalog.systems.filter { it.id in chosen }.map { it to chosenEmulator(it) }
+            LaunchedEffect(biosReload, resumeCount) {
+                biosView = withContext(Dispatchers.IO) { BiosHookup.load(context, picks, volume) }
+            }
+            BiosScreen(
+                view = biosView,
+                message = biosMessage,
+                onApply = { rows ->
+                    scope.launch {
+                        val files = rows.sumOf { it.copies.size }
+                        val failed = withContext(Dispatchers.IO) { BiosHookup.apply(rows) }
+                        val done = files - failed.size
+                        biosMessage = if (failed.isEmpty()) {
+                            "Done. $done ${if (done == 1) "file" else "files"} copied. The originals are where they were."
+                        } else {
+                            "$done copied, ${failed.size} not copied. Nothing was replaced."
+                        }
+                        biosReload += 1
+                    }
+                },
+                onBack = { leaveSettings() },
             )
         }
 

@@ -7,6 +7,7 @@ import app.loadout.data.Templates
 import app.loadout.debug.DebugLink
 import app.loadout.debug.LinkResult
 import app.loadout.device.DeviceInfo
+import app.loadout.storage.Prefs
 import app.loadout.storage.SettingsPlanner
 import app.loadout.storage.SettingsRow
 import app.loadout.storage.SettingsStatus
@@ -51,11 +52,15 @@ object SettingsHookup {
             if (installed == null) {
                 SettingsRow(name, SettingsStatus.NOT_INSTALLED)
             } else {
+                // The BIOS values are only known once the BIOS screen has found the files.
                 val values = mapOf(
                     "INTERNAL" to internal,
                     "PKG" to installed.packageId,
                     "RETROARCH_DIR" to File(internal, "RetroArch").path,
                     "RETROARCH_DATA" to "/data/user/0/${installed.packageId}",
+                ) + listOfNotNull(
+                    Prefs.loadBiosDir(context)?.let { "BIOS_DIR" to it },
+                    Prefs.loadEmulatorBios(context, name)?.let { "PS2_BIOS_FILE" to it },
                 )
                 SettingsPlanner.plan(name, templates, values, closedDoor) { asset(context, it) }
             }
@@ -68,7 +73,7 @@ object SettingsHookup {
      * True when wireless debugging is connected. A device that was paired before is
      * reconnected quietly; one that never was is left for the setup guide.
      */
-    private fun reconnect(context: Context): Boolean {
+    fun reconnect(context: Context): Boolean {
         if (DebugLink.isConnected(context)) return true
         if (!DebugLink.wasPaired(context) || !DebugLink.onWifi(context)) return false
         val reachable = DebugLink.wirelessDebuggingOn(context) != false || DebugLink.canToggleWireless(context)

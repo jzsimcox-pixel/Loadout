@@ -114,6 +114,24 @@ object Prefs {
             .apply()
     }
 
+    /** The BIOS folder Loadout last found holding recognised files. */
+    fun loadBiosDir(context: Context): String? =
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).getString("bios_dir", null)
+
+    fun saveBiosDir(context: Context, path: String) {
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putString("bios_dir", path).apply()
+    }
+
+    /** File name of the one BIOS sitting in a standalone emulator's own folder, when there is exactly one. */
+    fun loadEmulatorBios(context: Context, emulatorName: String): String? =
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).getString("bios:$emulatorName", null)
+
+    fun saveEmulatorBios(context: Context, emulatorName: String, fileName: String?) {
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().apply {
+            if (fileName == null) remove("bios:$emulatorName") else putString("bios:$emulatorName", fileName)
+        }.apply()
+    }
+
     fun saveSelection(context: Context, selected: Set<String>) {
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
             .edit()

@@ -58,10 +58,13 @@ import app.loadout.debug.LinkSteps
 import app.loadout.debug.PairState
 import app.loadout.device.DeviceInfo
 import app.loadout.install.AppMatcher
+import app.loadout.install.BiosView
 import app.loadout.install.EsdeView
 import app.loadout.install.InstallState
 import app.loadout.install.SettingsView
 import app.loadout.install.ThemeState
+import app.loadout.storage.BiosRow
+import app.loadout.storage.BiosStatus
 import app.loadout.storage.CardScan
 import app.loadout.storage.EsdeRow
 import app.loadout.storage.EsdeStatus
@@ -69,6 +72,7 @@ import app.loadout.storage.FolderPlanner
 import app.loadout.storage.SettingChange
 import app.loadout.storage.SettingsRow
 import app.loadout.storage.SettingsStatus
+import app.loadout.storage.StandaloneState
 import app.loadout.storage.Storage
 import app.loadout.storage.VolumeScan
 
@@ -643,6 +647,7 @@ fun ReviewScreen(
     onOpen: (String) -> Unit,
     onFoldersCreated: () -> Unit,
     onEsde: () -> Unit,
+    onBios: () -> Unit,
     onSettings: () -> Unit,
     onBack: () -> Unit,
 ) {
@@ -748,6 +753,7 @@ fun ReviewScreen(
                     ActionButton(text = "Create ${missing.size} missing folders", onClick = { confirming = true })
                 }
                 ActionButton(text = "Set up ES-DE", onClick = onEsde)
+                ActionButton(text = "BIOS", onClick = onBios)
                 ActionButton(text = "Emulator settings", onClick = onSettings)
                 ActionButton(text = "Back", onClick = onBack)
             }
@@ -1064,6 +1070,137 @@ fun SettingsScreen(
             if (toApply.isNotEmpty()) {
                 ActionButton(
                     text = "Apply ${plural(changeCount, "change", "changes")}",
+                    onClick = { onApply(toApply) },
+                    primary = true,
+                )
+            }
+            ActionButton(
+                text = "Back",
+                onClick = onBack,
+                modifier = if (rows.isEmpty()) Modifier.focusRequester(firstFocus) else Modifier,
+            )
+        }
+    }
+}
+
+// ---------------------------------------------------------------- BIOS files
+
+private fun biosText(row: BiosRow, included: Boolean): String {
+    val need = if (row.required) "needed to play" else "optional"
+    val emulator = when (row.standalone) {
+        StandaloneState.PLACED -> " · in ${row.emulator}"
+        StandaloneState.LOCKED -> " · ${row.emulator} needs wireless debugging"
+        StandaloneState.NO_FOLDER -> " · open ${row.emulator} once, then come back"
+        StandaloneState.CHOOSE -> " · pick it inside ${row.emulator}"
+        StandaloneState.COPY, StandaloneState.NONE -> ""
+    }
+    return when (row.status) {
+        BiosStatus.MISSING ->
+            if (row.ownFolder) "none found outside ${row.emulator} · $need" else "none found · $need"
+        BiosStatus.PARTIAL ->
+            if (row.skipped > 0) "found, but another file has its name · left alone"
+            else "${row.found} of ${row.needed} found · $need"
+        BiosStatus.IN_PLACE -> "${plural(row.found, "file", "files")} · in place$emulator"
+        BiosStatus.COPY ->
+            if (included) "${plural(row.copies.size, "file", "files")} to copy$emulator" else "skipped · A to include"
+    }
+}
+
+@Composable
+fun BiosScreen(
+    view: BiosView,
+    message: String?,
+    onApply: (List<BiosRow>) -> Unit,
+    onBack: () -> Unit,
+) {
+    val ready = view as? BiosView.Ready
+    val rows = ready?.rows.orEmpty()
+    var skipped by remember(rows) { mutableStateOf(emptySet<String>()) }
+    val toApply = rows.filter { it.status == BiosStatus.COPY && it.systemId !in skipped }
+    val copyCount = toApply.sumOf { it.copies.size }
+    val firstFocus = remember { FocusRequester() }
+    LaunchedEffect(view) { requestFocusSafely(firstFocus) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Palette.Bg)
+            .padding(ScreenPadding),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        TopBar("BIOS files", if (ready != null) "$copyCount to copy" else "")
+        Label(
+            text = message ?: when (view) {
+                BiosView.Loading -> "Looking for BIOS files on this device and its card…"
+                BiosView.NoAccess -> "Loadout needs file access to look for BIOS files. Grant it on the first screen."
+                BiosView.NoList -> "Loadout couldn't read its list of BIOS files, so it won't change anything."
+                is BiosView.Ready ->
+                    "BIOS folder: ${view.home}${if (view.homeExists) "" else " (will be created)"}. " +
+                        "Files are recognised by their contents and copied, never moved or replaced. " +
+                        "Loadout does not download BIOS files. Press A on a row to include or skip it."
+            },
+            size = 13.sp,
+            color = if (message != null) Palette.Text else Palette.Muted,
+        )
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .clip(RoundedCornerShape(14.dp))
+                .background(Palette.Surface)
+                .border(1.dp, Palette.Border, RoundedCornerShape(14.dp))
+                .padding(horizontal = 8.dp, vertical = 4.dp)
+                .verticalScroll(rememberScrollState()),
+        ) {
+            if (ready != null && rows.isEmpty()) {
+                Label(
+                    "None of your selected systems uses a BIOS that Loadout places.",
+                    size = 14.sp,
+                    color = Palette.Muted,
+                    modifier = Modifier.padding(12.dp),
+                )
+            }
+            rows.forEachIndexed { index, row ->
+                val included = row.systemId !in skipped
+                SetupRow(
+                    name = row.title,
+                    value = biosText(row, included),
+                    onClick = {
+                        if (row.status == BiosStatus.COPY) {
+                            skipped = if (included) skipped + row.systemId else skipped - row.systemId
+                        }
+                    },
+                    modifier = if (index == 0) Modifier.focusRequester(firstFocus) else Modifier,
+                )
+                if (row.status == BiosStatus.COPY && included) {
+                    val shown = row.copies.take(6)
+                    for (copy in shown) {
+                        Label(
+                            "${copy.source.name} → ${copy.label}",
+                            size = 12.sp,
+                            color = Palette.Muted,
+                            maxLines = 1,
+                            modifier = Modifier.padding(start = 22.dp, end = 10.dp, bottom = 4.dp),
+                        )
+                    }
+                    if (row.copies.size > shown.size) {
+                        Label(
+                            "and ${row.copies.size - shown.size} more",
+                            size = 12.sp,
+                            color = Palette.Muted,
+                            modifier = Modifier.padding(start = 22.dp, bottom = 6.dp),
+                        )
+                    }
+                }
+            }
+        }
+        BottomBar {
+            KeyHint("A", "Include or skip")
+            KeyHint("B", "Back")
+            Spacer(Modifier.weight(1f))
+            if (toApply.isNotEmpty()) {
+                ActionButton(
+                    text = "Copy ${plural(copyCount, "file", "files")}",
                     onClick = { onApply(toApply) },
                     primary = true,
                 )

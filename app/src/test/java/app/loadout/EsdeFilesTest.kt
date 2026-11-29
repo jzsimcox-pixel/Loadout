@@ -2,6 +2,7 @@ package app.loadout
 
 import app.loadout.data.Emulator
 import app.loadout.data.Recipes
+import app.loadout.storage.EsdeCommand
 import app.loadout.storage.EsdeMatcher
 import app.loadout.storage.EsdePick
 import app.loadout.storage.EsdePlanner

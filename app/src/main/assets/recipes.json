@@ -572,6 +572,9 @@
       ],
       "emulator": {
         "name": "WatermelonDS",
+        "esdeNames": [
+          "melonDS"
+        ],
         "source": {
           "type": "github",
           "repo": "SapphireRhodonite/WatermelonDS",

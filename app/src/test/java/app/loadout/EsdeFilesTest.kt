@@ -86,6 +86,13 @@ class EsdeFilesTest {
     }
 
     @Test
+    fun forkAnswersToTheOriginalsEsdeEntry() {
+        val melon = EsdeCommand("melonDS (Standalone)", "%EMULATOR_MELONDS% %ACTION%=me.magnum.melonds.LAUNCH_ROM %EXTRA_uri%=%ROMSAF%")
+        assertTrue(EsdeMatcher.satisfies(Emulator("WatermelonDS", esdeNames = listOf("melonDS")), melon))
+        assertTrue(!EsdeMatcher.satisfies(Emulator("WatermelonDS"), melon))
+    }
+
+    @Test
     fun gamelistLabelIsCreatedReplacedInsertedAndRemoved() {
         val created = Gamelists.withLabel(null, "ARMSX2 (Standalone)")
         assertEquals("ARMSX2 (Standalone)", Gamelists.currentLabel(created))

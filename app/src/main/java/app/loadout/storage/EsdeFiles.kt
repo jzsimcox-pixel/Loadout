@@ -54,7 +54,7 @@ object EsdeMatcher {
             return isRetroArch && (core == null || normalize(command.label) == normalize(core))
         }
         if (isRetroArch) return false
-        val wanted = (listOf(base) + emulator.appNames).map(::normalize)
+        val wanted = (listOf(base) + emulator.appNames + emulator.esdeNames).map(::normalize)
         val label = normalize(command.label.replace(bracket, ""))
         val launcher = token.find(command.command)?.groupValues?.get(1)?.let(::normalize)
         return (label.isNotEmpty() && label in wanted) || (launcher != null && launcher in wanted)

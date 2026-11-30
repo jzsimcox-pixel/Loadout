@@ -110,7 +110,9 @@ class ShaderPresetsTest {
         assertEquals(listOf("zfast-crt", ShaderPresets.NONE, ShaderPresets.OWN), rows.map { it.current })
         assertEquals("Game Boy", rows[1].titleOf(rows[1].value))
         assertTrue(rows[1].changed)
-        assertEquals("Game Boy and Game Boy Color", rows[1].note)
+        // The systems the core plays, then what else picking this shader does.
+        assertTrue(rows[1].note, rows[1].note.startsWith("Game Boy and Game Boy Color. Applying also switches off"))
+        assertEquals("Game Boy and Game Boy Color", ShaderPresets.rows(config, catalog, emptyMap())[1].note)
         // A preset of the user's own is offered back, so it can be kept.
         assertEquals("Your own preset", rows[2].titleOf(rows[2].value))
         assertFalse(rows[0].choices.any { it.value == ShaderPresets.OWN })

@@ -226,9 +226,9 @@ object BackupHookup {
         return cards.map { BackupPlace(it, "SD card", true) } + BackupPlace(internal, "This handheld", false)
     }
 
-    /** The files a backup to place would hold, for the kinds that are switched on. */
-    fun items(view: BackupView.Ready, place: BackupPlace, off: Set<String>): List<BackupItem> =
-        groups(view, place).filterNot { it.kind.id in off }.flatMap { it.items }
+    /** The files a backup to place would hold, without the kinds and parts the user left out. */
+    fun items(view: BackupView.Ready, place: BackupPlace, offKinds: Set<String>, offParts: Set<String>): List<BackupItem> =
+        BackupPlanner.chosen(groups(view, place), offKinds, offParts)
 
     fun groups(view: BackupView.Ready, place: BackupPlace): List<BackupGroup> =
         (view.plan.groups + listOfNotNull(BackupPlanner.bios(view.bios, place.root))).sortedBy { it.kind.ordinal }

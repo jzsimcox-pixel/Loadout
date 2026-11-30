@@ -177,6 +177,12 @@ class BackupTest {
         val plan = BackupPlanner.plan(listOf(BackupSource("DuckStation", listOf(root))), map)
         val items = plan.groups.flatMap { it.items }
         assertEquals(4, items.size)
+        // Leaving one emulator out of one kind takes only those files away.
+        val settingsGroup = plan.groups.single { it.kind == BackupKind.SETTINGS }
+        assertEquals(listOf("DuckStation"), settingsGroup.parts.map { it.name })
+        assertEquals(2, settingsGroup.parts.single().files)
+        assertEquals(2, BackupPlanner.chosen(plan.groups, emptySet(), setOf("settings/DuckStation")).size)
+        assertEquals(3, BackupPlanner.chosen(plan.groups, setOf("saves"), emptySet()).size)
 
         val card = temp.newFolder("card")
         val dir = Backups.freshDir(card, "ayn-odin2-portal", "2026-11-30")
@@ -293,6 +299,11 @@ class BackupTest {
         assertNotNull(toCard)
         assertEquals(listOf("switch/prod.keys", "switch/Firmware.23.0.1.zip"), toCard!!.items.map { it.path })
         assertEquals(listOf("prod.keys", "Firmware.23.0.1.zip"), toCard.emulators)
+        // A BIOS file is picked by its own name, an emulator's files by the emulator.
+        assertEquals(listOf("prod.keys", "Firmware.23.0.1.zip"), toCard.items.map { it.part })
+        val fewer = BackupPlanner.chosen(listOf(toCard), emptySet(), setOf(BackupPlanner.partKey(BackupKind.BIOS, "prod.keys")))
+        assertEquals(listOf("switch/Firmware.23.0.1.zip"), fewer.map { it.path })
+        assertTrue(BackupPlanner.chosen(listOf(toCard), setOf("bios"), emptySet()).isEmpty())
         // Going the other way, the card's files are the ones the handheld lacks.
         val toHandheld = BackupPlanner.bios(found, internal)!!
         assertEquals(listOf("switch/Firmware.21.0.1.zip", "switch/prod.keys"), toHandheld.items.map { it.path })

@@ -146,6 +146,8 @@ fun LoadoutApp(catalog: Catalog, resumeCount: Int, crashReport: String?, onCrash
     var backupPlace by remember { mutableIntStateOf(0) }
     // Everything else in an emulator's folder can be very large, so it starts left out.
     var backupOff by remember { mutableStateOf(setOf(BackupKind.OTHER.id)) }
+    // Single emulators, or BIOS files, left out of a kind that is otherwise included.
+    var backupOffParts by remember { mutableStateOf(emptySet<String>()) }
     var backupWorking by remember { mutableStateOf<String?>(null) }
     var restoreView by remember { mutableStateOf<RestoreView>(RestoreView.Loading) }
     var restoreMessage by remember { mutableStateOf<String?>(null) }
@@ -715,15 +717,21 @@ fun LoadoutApp(catalog: Catalog, resumeCount: Int, crashReport: String?, onCrash
                 view = backupView,
                 place = backupPlace,
                 off = backupOff,
+                offParts = backupOffParts,
                 working = backupWorking,
                 message = backupMessage,
                 onPlace = {
                     if (ready != null && ready.places.size > 1) backupPlace = (backupPlace + 1) % ready.places.size
                 },
                 onToggle = { kind -> backupOff = if (kind.id in backupOff) backupOff - kind.id else backupOff + kind.id },
+                onTogglePart = { kind, part ->
+                    val key = BackupPlanner.partKey(kind, part)
+                    backupOffParts = if (key in backupOffParts) backupOffParts - key else backupOffParts + key
+                },
                 onBackUp = {
                     if (ready != null && place != null) {
-                        val items = BackupHookup.items(ready, place, backupOff)
+                        val items = BackupHookup.items(ready, place, backupOff, backupOffParts)
+                        if (items.isEmpty()) return@BackupScreen
                         val bytes = items.sumOf { it.size }
                         if (bytes + 50_000_000L > place.free) {
                             backupMessage = "There isn't room on ${if (place.removable) "the card" else "this handheld"} for this backup. Leave something out, or free some space."

@@ -157,11 +157,23 @@ class BackupItem(
     val path: String,
     val size: Long,
     val door: TreeDoor,
-)
+) {
+    /** What the user picks this file by: its emulator, or for a BIOS file its own name. */
+    val part: String get() = if (kind == BackupKind.BIOS) File(source).name else emulator
+}
+
+/** One pickable slice of a group: an emulator's files of that kind, or a single BIOS file. */
+class BackupPart(val name: String, val files: Int, val bytes: Long)
 
 /** Everything of one kind, across the emulators that have any. */
 class BackupGroup(val kind: BackupKind, val emulators: List<String>, val items: List<BackupItem>) {
     val bytes: Long get() = items.sumOf { it.size }
+
+    /** The group's parts, biggest first, so the heavy ones stand out. */
+    val parts: List<BackupPart>
+        get() = items.groupBy { it.part }
+            .map { (name, files) -> BackupPart(name, files.size, files.sumOf { it.size }) }
+            .sortedByDescending { it.bytes }
 }
 
 /**
@@ -301,6 +313,14 @@ object BackupPlanner {
         if (found == BackupKind.SETTINGS && size > MAX_SETTINGS_BYTES) found = null
         return found ?: BackupKind.OTHER.takeIf { spec.rest }
     }
+
+    /** The name a part is remembered by when the user leaves it out. */
+    fun partKey(kind: BackupKind, part: String): String = "${kind.id}/$part"
+
+    /** The files left once whole kinds, and single parts of the others, are taken out. */
+    fun chosen(groups: List<BackupGroup>, offKinds: Set<String>, offParts: Set<String>): List<BackupItem> =
+        groups.filterNot { it.kind.id in offKinds }
+            .flatMap { group -> group.items.filterNot { partKey(group.kind, it.part) in offParts } }
 
     /** Reads every source's folders and sorts what is in them. Nothing is written. */
     fun plan(sources: List<BackupSource>, map: BackupMap): BackupPlan {

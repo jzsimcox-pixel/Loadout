@@ -26,8 +26,8 @@ import androidx.compose.ui.unit.sp
 import app.loadout.install.BackupHookup
 import app.loadout.install.BackupView
 import app.loadout.install.RestoreView
-import app.loadout.storage.BackupGroup
 import app.loadout.storage.BackupKind
+import app.loadout.storage.BackupPlanner
 import app.loadout.storage.FoundBackup
 import app.loadout.storage.RestorePlanner
 import app.loadout.storage.RestoreRow
@@ -47,17 +47,11 @@ private fun Detail(text: String, maxLines: Int = 2) {
 private fun names(list: List<String>, limit: Int = 8): String =
     if (list.size > limit) list.take(limit - 1).joinToString(", ") + " and ${list.size - limit + 1} more" else list.joinToString(", ")
 
-/** Each emulator in the group with how much it adds, biggest first, so the heavy ones stand out. */
-private fun bySize(group: BackupGroup): List<String> =
-    group.items.groupBy { it.emulator }
-        .map { (emulator, items) -> emulator to items.sumOf { it.size } }
-        .sortedByDescending { it.second }
-        .map { (emulator, bytes) -> "$emulator ${sizeText(bytes)}" }
-
 // ---------------------------------------------------------------- Back up
 
 /**
  * place: which of the view's places the backup goes to. off: the kinds left out.
+ * offParts: single emulators (or BIOS files) left out of a kind that is otherwise included.
  * working: what a running backup is doing, when one is running.
  */
 @Composable
@@ -65,10 +59,12 @@ fun BackupScreen(
     view: BackupView,
     place: Int,
     off: Set<String>,
+    offParts: Set<String>,
     working: String?,
     message: String?,
     onPlace: () -> Unit,
     onToggle: (BackupKind) -> Unit,
+    onTogglePart: (BackupKind, String) -> Unit,
     onBackUp: () -> Unit,
     onRestore: (FoundBackup) -> Unit,
     onSetUpLink: () -> Unit,
@@ -77,9 +73,9 @@ fun BackupScreen(
     val ready = view as? BackupView.Ready
     val target = ready?.places?.getOrNull(place)
     val groups = if (ready != null && target != null) BackupHookup.groups(ready, target) else emptyList()
-    val chosen = groups.filterNot { it.kind.id in off }
-    val bytes = chosen.sumOf { it.bytes }
-    val files = chosen.sumOf { it.items.size }
+    val chosen = BackupPlanner.chosen(groups, off, offParts)
+    val bytes = chosen.sumOf { it.size }
+    val files = chosen.size
     val needsLink = ready != null && !ready.linked && ready.plan.locked.isNotEmpty()
     val firstFocus = remember { FocusRequester() }
     LaunchedEffect(view) { requestFocusSafely(firstFocus) }
@@ -100,7 +96,7 @@ fun BackupScreen(
                 is BackupView.Ready ->
                     (if (view.linked) "Wireless debugging is connected. " else "") +
                         "Close the emulators first, so their files are complete. Everything is copied into a new folder; " +
-                        "the originals stay where they are. Games are not included. Press A on a row to switch it."
+                        "the originals stay where they are. Games are not included. Press A on a row to include it or leave it out."
             },
             size = 13.sp,
             color = if (working != null || message != null) Palette.Text else Palette.Muted,
@@ -125,18 +121,33 @@ fun BackupScreen(
                 Detail("${target.root.path}/Loadout/Backup", maxLines = 1)
                 for (group in groups) {
                     val on = group.kind.id !in off
+                    val mine = chosen.filter { it.kind == group.kind }
                     SetupRow(
                         name = group.kind.title,
-                        value = if (on) "${plural(group.items.size, "file", "files")} · ${sizeText(group.bytes)}" else "left out · ${sizeText(group.bytes)} · A to include",
+                        value = if (on) {
+                            "${plural(mine.size, "file", "files")} · ${sizeText(mine.sumOf { it.size })} · A to leave out"
+                        } else {
+                            "left out · ${sizeText(group.bytes)} · A to include"
+                        },
                         onClick = { if (working == null) onToggle(group.kind) },
                     )
-                    Detail(
-                        when (group.kind) {
-                            BackupKind.BIOS -> "Not on ${if (target.removable) "the card" else "this handheld"} yet: ${names(group.emulators, 5)}"
-                            BackupKind.OTHER -> "Everything else in their folders, such as installed updates: ${names(bySize(group))}"
-                            else -> names(bySize(group))
-                        },
-                    )
+                    when (group.kind) {
+                        BackupKind.BIOS -> Detail("Files that are not on ${if (target.removable) "the card" else "this handheld"} yet.")
+                        BackupKind.OTHER -> Detail("Everything else in the emulators' folders, such as installed updates and add-on content.")
+                        else -> {}
+                    }
+                    // A kind that is included opens up, so single emulators can be left out of it.
+                    if (on) {
+                        for (part in group.parts) {
+                            val included = BackupPlanner.partKey(group.kind, part.name) !in offParts
+                            SetupRow(
+                                name = part.name,
+                                value = if (included) "${sizeText(part.bytes)} · ${plural(part.files, "file", "files")}" else "left out · A to include",
+                                onClick = { if (working == null) onTogglePart(group.kind, part.name) },
+                                modifier = Modifier.padding(start = 20.dp),
+                            )
+                        }
+                    }
                 }
                 if (groups.none { it.kind == BackupKind.BIOS } && ready.bios.isNotEmpty()) {
                     Detail("BIOS, keys and firmware: every file Loadout found is already on ${if (target.removable) "the card" else "this handheld"}.")
@@ -156,7 +167,7 @@ fun BackupScreen(
             }
         }
         BottomBar {
-            KeyHint("A", "Switch or open")
+            KeyHint("A", "Include or leave out")
             KeyHint("B", "Back")
             Spacer(Modifier.weight(1f))
             if (working == null) {

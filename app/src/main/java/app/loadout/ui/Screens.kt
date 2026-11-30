@@ -746,6 +746,7 @@ fun ReviewScreen(
                         value = "${AppMatcher.baseName(emulator.name)} · $emulatorText · $folderText",
                         onClick = { onOpen(recipe.id) },
                         modifier = if (index == 0) Modifier.focusRequester(firstFocus) else Modifier,
+                        mark = if (state is InstallState.Installed && scan?.folderFor(recipe.id) != null) RowMark.DONE else RowMark.NONE,
                     )
                 }
             }
@@ -781,11 +782,24 @@ fun ReviewScreen(
     }
 }
 
+/**
+ * What sits at the front of a row: a tick box the user switches (ON, OFF), a plain tick for
+ * something already as it should be (DONE), or an empty space that keeps the rows lined up (NONE).
+ */
+enum class RowMark { NONE, ON, OFF, DONE }
+
+/** A row with a title and its detail underneath. A screen that uses marks gives every row one. */
 @Composable
-internal fun SetupRow(name: String, value: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+internal fun SetupRow(
+    name: String,
+    value: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    mark: RowMark? = null,
+) {
     var focused by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(8.dp)
-    Column(
+    Row(
         modifier = modifier
             .fillMaxWidth()
             .onFocusChanged { focused = it.isFocused }
@@ -793,10 +807,23 @@ internal fun SetupRow(name: String, value: String, onClick: () -> Unit, modifier
             .border(2.dp, if (focused) Palette.Text else Color.Transparent, shape)
             .clickable(onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Label(name, size = 14.sp, weight = FontWeight.SemiBold, maxLines = 1)
-        if (value.isNotEmpty()) Label(value, size = 12.sp, color = Palette.Muted, maxLines = 2)
+        if (mark != null) {
+            Box(Modifier.size(20.dp), contentAlignment = Alignment.Center) {
+                when (mark) {
+                    RowMark.ON -> TickBox(true)
+                    RowMark.OFF -> TickBox(false)
+                    RowMark.DONE -> CheckMark(color = Palette.Accent, size = 16.dp)
+                    RowMark.NONE -> {}
+                }
+            }
+        }
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Label(name, size = 14.sp, weight = FontWeight.SemiBold, maxLines = 1)
+            if (value.isNotEmpty()) Label(value, size = 12.sp, color = Palette.Muted, maxLines = 2)
+        }
     }
 }
 
@@ -872,6 +899,11 @@ fun EsdeScreen(
                         }
                     },
                     modifier = if (index == 0) Modifier.focusRequester(firstFocus) else Modifier,
+                    mark = when (row.status) {
+                        EsdeStatus.ALREADY -> RowMark.DONE
+                        EsdeStatus.CHANGE, EsdeStatus.ADDABLE -> if (row.systemId in included) RowMark.ON else RowMark.OFF
+                        else -> RowMark.NONE
+                    },
                 )
             }
         }
@@ -1004,6 +1036,11 @@ fun SettingsScreen(
                         }
                     },
                     modifier = if (index == 0) Modifier.focusRequester(firstFocus) else Modifier,
+                    mark = when (row.status) {
+                        SettingsStatus.READY -> if (included) RowMark.ON else RowMark.OFF
+                        SettingsStatus.MATCHES -> RowMark.DONE
+                        else -> RowMark.NONE
+                    },
                 )
                 if (row.status == SettingsStatus.READY && included) {
                     val shown = row.changes.take(6)
@@ -1013,7 +1050,7 @@ fun SettingsScreen(
                             size = 12.sp,
                             color = Palette.Muted,
                             maxLines = 1,
-                            modifier = Modifier.padding(start = 22.dp, end = 10.dp, bottom = 4.dp),
+                            modifier = Modifier.padding(start = 42.dp, end = 10.dp, bottom = 4.dp),
                         )
                     }
                     if (row.changes.size > shown.size) {
@@ -1021,7 +1058,7 @@ fun SettingsScreen(
                             "and ${row.changes.size - shown.size} more",
                             size = 12.sp,
                             color = Palette.Muted,
-                            modifier = Modifier.padding(start = 22.dp, bottom = 6.dp),
+                            modifier = Modifier.padding(start = 42.dp, bottom = 6.dp),
                         )
                     }
                 }
@@ -1185,6 +1222,7 @@ fun UpdatesScreen(
                     value = updateText(row, installStates[row.emulator.name], notices[row.emulator.name]),
                     onClick = { if (row in pending && !busy) onUpdate(listOf(row)) },
                     modifier = if (index == 0) Modifier.focusRequester(firstFocus) else Modifier,
+                    mark = if (row.status == UpdateStatus.CURRENT) RowMark.DONE else RowMark.NONE,
                 )
             }
         }
@@ -1385,6 +1423,11 @@ fun BiosScreen(
                         }
                     },
                     modifier = if (index == 0) Modifier.focusRequester(firstFocus) else Modifier,
+                    mark = when (row.status) {
+                        BiosStatus.COPY -> if (included) RowMark.ON else RowMark.OFF
+                        BiosStatus.IN_PLACE -> RowMark.DONE
+                        else -> RowMark.NONE
+                    },
                 )
                 if (row.importOnly) {
                     val lines = when {
@@ -1398,7 +1441,7 @@ fun BiosScreen(
                             size = 12.sp,
                             color = Palette.Muted,
                             maxLines = 1,
-                            modifier = Modifier.padding(start = 22.dp, end = 10.dp, bottom = 4.dp),
+                            modifier = Modifier.padding(start = 42.dp, end = 10.dp, bottom = 4.dp),
                         )
                     }
                 }
@@ -1410,7 +1453,7 @@ fun BiosScreen(
                             size = 12.sp,
                             color = Palette.Muted,
                             maxLines = 1,
-                            modifier = Modifier.padding(start = 22.dp, end = 10.dp, bottom = 4.dp),
+                            modifier = Modifier.padding(start = 42.dp, end = 10.dp, bottom = 4.dp),
                         )
                     }
                     if (row.copies.size > shown.size) {
@@ -1418,7 +1461,7 @@ fun BiosScreen(
                             "and ${row.copies.size - shown.size} more",
                             size = 12.sp,
                             color = Palette.Muted,
-                            modifier = Modifier.padding(start = 22.dp, bottom = 6.dp),
+                            modifier = Modifier.padding(start = 42.dp, bottom = 6.dp),
                         )
                     }
                 }

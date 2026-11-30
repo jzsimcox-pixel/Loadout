@@ -50,7 +50,7 @@ enum class Section(val title: String) {
     SETUP("Your setup"),
     ESDE("ES-DE"),
     BIOS("BIOS files"),
-    SETTINGS("Emulator settings"),
+    SETTINGS("Settings"),
     BACKUP("Back up"),
     DRIVERS("Drivers"),
     UPDATES("Updates"),

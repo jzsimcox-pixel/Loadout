@@ -4,10 +4,11 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -37,6 +38,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.loadout.install.BackupHookup
@@ -49,16 +51,20 @@ import app.loadout.storage.RestorePlanner
 import app.loadout.storage.RestoreRow
 import app.loadout.storage.RestoreStatus
 
+/** A muted line under a row. start lines it up with the row's title. */
 @Composable
-private fun Detail(text: String, maxLines: Int = 2) {
+private fun Detail(text: String, maxLines: Int = 2, start: Dp = 12.dp) {
     Label(
         text,
         size = 12.sp,
         color = Palette.Muted,
         maxLines = maxLines,
-        modifier = Modifier.padding(start = 22.dp, end = 10.dp, bottom = 4.dp),
+        modifier = Modifier.padding(start = start, end = 10.dp, bottom = 4.dp),
     )
 }
+
+/** Where the title of a row with a tick mark begins. */
+private val MarkedStart = 42.dp
 
 private fun names(list: List<String>, limit: Int = 8): String =
     if (list.size > limit) list.take(limit - 1).joinToString(", ") + " and ${list.size - limit + 1} more" else list.joinToString(", ")
@@ -124,6 +130,7 @@ private fun kindDetail(kind: BackupKind, parts: Int, onCard: Boolean): String = 
  * offParts: single emulators (or BIOS files) left out of a kind that is otherwise included.
  * working: what a running backup is doing, when one is running.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun BackupScreen(
     view: BackupView,
@@ -181,7 +188,7 @@ fun BackupScreen(
                 is BackupView.Ready ->
                     (if (view.linked) "Wireless debugging is connected. " else "") +
                         if (tab == 0) {
-                            "Close the emulators first. Everything is copied into a new folder and the originals stay put. Games are not included."
+                            "Close the emulators first. Originals are never changed, and games are not included."
                         } else {
                             "Backups found on this handheld and its card. Open one to see what it would put back."
                         }
@@ -244,12 +251,12 @@ fun BackupScreen(
                     )
                     // An included kind opens up, so single emulators can be left out of it.
                     if (on && group.kind.id in opened) {
-                        Row(
+                        FlowRow(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState())
                                 .padding(start = 46.dp, bottom = 4.dp),
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
                             for (part in parts) {
                                 Chip(
@@ -406,6 +413,7 @@ fun RestoreScreen(
                     value = if (replace) "replace with the backup's · A to keep this device's" else "keep this device's · A to replace them",
                     onClick = { if (working == null) onReplace() },
                     modifier = Modifier.focusRequester(firstFocus),
+                    mark = if (replace) RowMark.ON else RowMark.OFF,
                 )
                 Detail(
                     if (replace) {
@@ -413,6 +421,7 @@ fun RestoreScreen(
                     } else {
                         "${plural(differing, "file", "files")}, such as settings an emulator made when it first opened. They stay as they are."
                     },
+                    start = MarkedStart,
                 )
             }
             rows.forEachIndexed { index, row ->
@@ -426,9 +435,14 @@ fun RestoreScreen(
                         }
                     },
                     modifier = if (index == 0 && differing == 0) Modifier.focusRequester(firstFocus) else Modifier,
+                    mark = when (row.status) {
+                        RestoreStatus.READY -> if (included) RowMark.ON else RowMark.OFF
+                        RestoreStatus.IN_PLACE -> RowMark.DONE
+                        else -> RowMark.NONE
+                    },
                 )
                 if (row.status == RestoreStatus.READY && included) {
-                    for (folder in row.folders.distinct().take(2)) Detail("to $folder", maxLines = 1)
+                    for (folder in row.folders.distinct().take(2)) Detail("to $folder", maxLines = 1, start = MarkedStart)
                 }
             }
         }

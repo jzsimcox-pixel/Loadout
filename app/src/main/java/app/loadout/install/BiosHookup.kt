@@ -96,6 +96,7 @@ object BiosHookup {
                     null
                 },
                 chooseInApp = template == null && installed != null && name != "RetroArch",
+                fullName = emulator.name,
             )
         }
         // The connection is only opened when a file would otherwise be out of reach.

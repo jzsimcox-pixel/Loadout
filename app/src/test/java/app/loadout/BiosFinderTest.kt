@@ -177,6 +177,11 @@ class BiosFinderTest {
         val rows = BiosPlanner.plan(listOf(pick("saturn", "Yaba", choose = true)), catalog, emptyList(), home)
         assertFalse(rows.single().required)
         assertTrue(rows.single().ownFolder)
+        // A core can be named in full, so one RetroArch core may need the BIOS while another does not.
+        val core = BiosPick("saturn", "saturn", "RetroArch", null, fullName = "RetroArch (Easy)")
+        val easy = catalog.copy(sets = catalog.sets.map { if (it.system == "saturn") it.copy(optionalWith = listOf("RetroArch (Easy)")) else it })
+        assertFalse(BiosPlanner.plan(listOf(core), easy, emptyList(), home).single().required)
+        assertTrue(BiosPlanner.plan(listOf(core.copy(fullName = "RetroArch (Strict)")), easy, emptyList(), home).single().required)
     }
 
     @Test
@@ -248,7 +253,7 @@ class BiosFinderTest {
             }
             // Every emulator named here has to be one a recipe offers for that system.
             val recipe = systems.byId(set.system)!!
-            val names = (listOf(recipe.emulator) + recipe.alternates).map { it.name.substringBefore(" (") }
+            val names = (listOf(recipe.emulator) + recipe.alternates).flatMap { listOf(it.name, it.name.substringBefore(" (")) }
             for (name in set.standalone.keys + set.optionalWith) assertTrue("$name for ${set.system}", name in names)
         }
         assertEquals("490f666e1afb15b7362b406ed1cea246", bundled.forSystem("psx")!!.files.first().md5.single())

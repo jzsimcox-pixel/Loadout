@@ -38,7 +38,7 @@ SETS = [
          pick=["syscard3.pce"]),
     dict(system="dreamcast", section="Sega - Dreamcast", need="optional", mode="any", pick=["dc/dc_boot.bin"]),
     dict(system="saturn", section="Sega - Saturn", need="required", mode="any",
-         pick=["saturn_bios.bin", "sega_101.bin", "mpr-17933.bin"], optionalWith=["Yaba Sanshiro 2"]),
+         pick=["saturn_bios.bin", "sega_101.bin", "mpr-17933.bin"], optionalWith=["Yaba Sanshiro 2", "RetroArch (YabaSanshiro)"]),
 ]
 
 

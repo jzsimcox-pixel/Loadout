@@ -171,6 +171,8 @@ data class BiosPick(
     val standaloneDir: String?,
     /** The emulator is installed and keeps its own BIOS setting that Loadout cannot fill in. */
     val chooseInApp: Boolean = false,
+    /** The emulator's name with its RetroArch core, such as "RetroArch (Beetle Saturn)". */
+    val fullName: String = emulator,
 )
 
 object BiosPlanner {
@@ -301,7 +303,7 @@ object BiosPlanner {
             systemId = pick.systemId,
             title = pick.title,
             status = status,
-            required = set.need == "required" && pick.emulator !in set.optionalWith,
+            required = set.need == "required" && pick.emulator !in set.optionalWith && pick.fullName !in set.optionalWith,
             found = byKey.size,
             needed = needed,
             copies = copies,

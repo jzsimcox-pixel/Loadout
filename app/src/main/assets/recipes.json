@@ -881,9 +881,24 @@
         "mds"
       ],
       "emulator": {
-        "name": "Yaba Sanshiro 2",
+        "name": "RetroArch (YabaSanshiro)",
         "appNames": [
-          "Yaba Sanshiro 2 Pro"
+          "RetroArch Plus",
+          "RetroArch (AArch64)",
+          "RetroArch (64-bit)",
+          "RetroArch (32-bit)",
+          "RetroArch 64",
+          "RetroArch AArch64"
+        ],
+        "source": {
+          "type": "direct",
+          "url": "https://www.retroarch.com/?page=platforms",
+          "find": "https://buildbot\\.libretro\\.com/stable/[0-9.]+/android/RetroArch_aarch64\\.apk"
+        },
+        "packages": [
+          "com.retroarch.aarch64",
+          "com.retroarch",
+          "com.retroarch.ra32"
         ]
       },
       "alternates": [
@@ -906,6 +921,12 @@
             "com.retroarch.aarch64",
             "com.retroarch",
             "com.retroarch.ra32"
+          ]
+        },
+        {
+          "name": "Yaba Sanshiro 2",
+          "appNames": [
+            "Yaba Sanshiro 2 Pro"
           ]
         }
       ],

@@ -46,6 +46,8 @@ import app.loadout.install.EsdeView
 import app.loadout.install.InstallManager
 import app.loadout.install.InstallState
 import app.loadout.install.RestoreView
+import app.loadout.install.RetroArchHookup
+import app.loadout.install.RetroArchView
 import app.loadout.install.SettingsHookup
 import app.loadout.install.SettingsView
 import app.loadout.install.Updates
@@ -58,6 +60,8 @@ import app.loadout.storage.FoundBackup
 import app.loadout.storage.Keeper
 import app.loadout.storage.Prefs
 import app.loadout.storage.RestorePlanner
+import app.loadout.storage.RetroArchHotkeys
+import app.loadout.storage.RetroArchLook
 import app.loadout.storage.SetupFile
 import app.loadout.storage.SetupFiles
 import app.loadout.storage.Storage
@@ -79,6 +83,8 @@ private sealed interface Screen {
     data object Updates : Screen
     data object Settings : Screen
     data object Backup : Screen
+    data object Hotkeys : Screen
+    data object Look : Screen
     data class Restore(val backup: FoundBackup) : Screen
     data object Link : Screen
 }
@@ -130,7 +136,11 @@ fun LoadoutApp(catalog: Catalog, resumeCount: Int, crashReport: String?, onCrash
     var toolsReload by remember { mutableIntStateOf(0) }
     var savedSetups by remember { mutableStateOf<List<Pair<File, SetupFile>>>(emptyList()) }
     var shaderOn by remember { mutableStateOf(Prefs.loadOption(context, "shader") == "on") }
-    var hotkeysOn by remember { mutableStateOf(Prefs.loadOption(context, "hotkeys") != "off") }
+    var raView by remember { mutableStateOf<RetroArchView>(RetroArchView.Loading) }
+    var raMessage by remember { mutableStateOf<String?>(null) }
+    var raReload by remember { mutableIntStateOf(0) }
+    // What the user has picked on the hotkeys or menu look screen and not yet applied.
+    var raPicks by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var driversView by remember { mutableStateOf<DriversView>(DriversView.Loading) }
     var driversMessage by remember { mutableStateOf<String?>(null) }
     var driversWorking by remember { mutableStateOf<String?>(null) }
@@ -254,6 +264,12 @@ fun LoadoutApp(catalog: Catalog, resumeCount: Int, crashReport: String?, onCrash
                 restoreReload += 1
                 screen = origin
             }
+            Screen.Hotkeys, Screen.Look -> {
+                raView = RetroArchView.Loading
+                raMessage = null
+                raReload += 1
+                screen = origin
+            }
             else -> {
                 settingsView = SettingsView.Loading
                 settingsMessage = null
@@ -269,6 +285,20 @@ fun LoadoutApp(catalog: Catalog, resumeCount: Int, crashReport: String?, onCrash
         linkChecks = null
         linkReload += 1
         screen = Screen.Link
+    }
+
+    /** Opens the hotkeys or the menu look screen, starting from what RetroArch has now. */
+    fun openRetroArch(target: Screen) {
+        raView = RetroArchView.Loading
+        raMessage = null
+        raPicks = emptyMap()
+        raReload += 1
+        screen = target
+    }
+
+    fun leaveRetroArch() {
+        scope.launch(Dispatchers.IO) { DebugLink.finish(context) }
+        screen = Screen.Tools
     }
 
     fun openBackup() {
@@ -287,6 +317,10 @@ fun LoadoutApp(catalog: Catalog, resumeCount: Int, crashReport: String?, onCrash
         }
         if (current is Screen.Restore) {
             openBackup()
+            return@BackHandler
+        }
+        if (current == Screen.Hotkeys || current == Screen.Look) {
+            leaveRetroArch()
             return@BackHandler
         }
         if (current == Screen.Link) {
@@ -315,15 +349,21 @@ fun LoadoutApp(catalog: Catalog, resumeCount: Int, crashReport: String?, onCrash
         Screen.Backup, is Screen.Restore -> Section.BACKUP
         Screen.Drivers -> Section.DRIVERS
         Screen.Updates -> Section.UPDATES
-        Screen.Tools -> Section.OPTIONS
-        Screen.Link -> if (linkReturn == Screen.Settings) Section.SETTINGS else Section.BACKUP
+        Screen.Tools, Screen.Hotkeys, Screen.Look -> Section.OPTIONS
+        Screen.Link -> when (linkReturn) {
+            Screen.Settings -> Section.SETTINGS
+            Screen.Hotkeys, Screen.Look -> Section.OPTIONS
+            else -> Section.BACKUP
+        }
     }
 
     fun open(section: Section) {
         // A copy that is under way finishes before the screen is left.
         if (backupWorking != null || section == sectionOf(screen)) return
         // These screens may hold the wireless debugging connection, which is closed on leaving.
-        if (screen == Screen.Settings || screen == Screen.Bios || screen == Screen.Backup || screen is Screen.Restore) {
+        if (screen == Screen.Settings || screen == Screen.Bios || screen == Screen.Backup || screen is Screen.Restore ||
+            screen == Screen.Hotkeys || screen == Screen.Look
+        ) {
             scope.launch(Dispatchers.IO) { DebugLink.finish(context) }
         }
         when (section) {
@@ -563,14 +603,8 @@ fun LoadoutApp(catalog: Catalog, resumeCount: Int, crashReport: String?, onCrash
                 }
                 val mine = savedSetups.firstOrNull { it.second.profile == device.profileId }?.second
                 val steps = listOf<Triple<String, String, () -> Unit>>(
-                    Triple(
-                        "RetroArch hotkeys",
-                        if (hotkeysOn) "on · Select + Start quits, R1 saves, L1 loads · A to turn off" else "off · your own hotkeys are kept · A to turn on",
-                    ) {
-                        hotkeysOn = !hotkeysOn
-                        Prefs.saveOption(context, "hotkeys", if (hotkeysOn) "on" else "off")
-                        toolsMessage = "Hotkeys ${if (hotkeysOn) "on" else "off"}. Open Emulator settings to see and apply the change."
-                    },
+                    Triple("RetroArch hotkeys", "choose a button for each action") { openRetroArch(Screen.Hotkeys) },
+                    Triple("RetroArch menu look", "its style, colours and icons") { openRetroArch(Screen.Look) },
                     Triple(
                         "RetroArch CRT shader",
                         if (shaderOn) "on · A to turn off" else "off · A to turn on",
@@ -594,7 +628,7 @@ fun LoadoutApp(catalog: Catalog, resumeCount: Int, crashReport: String?, onCrash
                             savedOn = java.time.LocalDate.now().toString(),
                             systems = catalog.systems.filter { it.id in chosen }.map { it.id },
                             emulators = catalog.systems.filter { it.id in chosen }.associate { it.id to chosenEmulator(it).name },
-                            options = mapOf("shader" to if (shaderOn) "on" else "off", "hotkeys" to if (hotkeysOn) "on" else "off"),
+                            options = mapOf("shader" to if (shaderOn) "on" else "off"),
                         )
                         scope.launch {
                             toolsMessage = withContext(Dispatchers.IO) {
@@ -625,14 +659,69 @@ fun LoadoutApp(catalog: Catalog, resumeCount: Int, crashReport: String?, onCrash
                             shaderOn = it == "on"
                             Prefs.saveOption(context, "shader", it)
                         }
-                        setup.options["hotkeys"]?.let {
-                            hotkeysOn = it != "off"
-                            Prefs.saveOption(context, "hotkeys", it)
-                        }
                         toolsMessage = "Now using the ${setup.device} setup: ${next.size} systems. Go back to Your setup to install what's missing."
                     }
                 }
                 ToolsScreen(tools = steps, message = toolsMessage, onBack = { screen = Screen.Review })
+            }
+
+            Screen.Hotkeys, Screen.Look -> {
+                LaunchedEffect(raReload, resumeCount, current) {
+                    raView = withContext(Dispatchers.IO) { RetroArchHookup.load(context, catalog) }
+                }
+                val ready = raView as? RetroArchView.Ready
+                val hotkeys = current == Screen.Hotkeys
+                val values = ready?.values.orEmpty()
+                val rows = when {
+                    ready == null -> emptyList()
+                    hotkeys -> RetroArchHotkeys.rows(values, raPicks)
+                    else -> RetroArchLook.rows(values, raPicks)
+                }
+                val changes = when {
+                    ready == null -> emptyMap()
+                    hotkeys -> RetroArchHotkeys.changes(values, raPicks)
+                    else -> RetroArchLook.changes(values, raPicks)
+                }
+                PickerScreen(
+                    title = if (hotkeys) "RetroArch hotkeys" else "RetroArch menu look",
+                    intro = if (hotkeys) {
+                        "Close RetroArch first, or it will undo these when it exits. Press A on an action to choose its button."
+                    } else {
+                        "Close RetroArch first, or it will undo these when it exits. Press A on a row to choose."
+                    },
+                    view = raView,
+                    rows = rows,
+                    changes = changes.size,
+                    message = raMessage,
+                    extra = if (hotkeys && ready != null) {
+                        "Loadout's set" to {
+                            raPicks = raPicks + RetroArchHotkeys.defaults
+                            raMessage = "Hold Select, then: Start quits, R1 saves, L1 loads, R2 fast forwards, Y opens the menu, X shows the frame rate. Apply to write it."
+                        }
+                    } else {
+                        null
+                    },
+                    onPick = { key, value ->
+                        raPicks = raPicks + (key to value)
+                        raMessage = null
+                    },
+                    onApply = {
+                        if (ready != null) {
+                            scope.launch {
+                                val ok = withContext(Dispatchers.IO) { RetroArchHookup.apply(ready, changes) }
+                                raMessage = if (ok) {
+                                    "Done. ${changes.size} ${if (changes.size == 1) "setting" else "settings"} written. RetroArch's original file is kept beside it as .loadout-backup."
+                                } else {
+                                    "Nothing was written: RetroArch's settings changed while this screen was open. Close RetroArch and try again."
+                                }
+                                if (ok) raPicks = emptyMap()
+                                raReload += 1
+                            }
+                        }
+                    },
+                    onSetUpLink = { openLinkGuide(current) },
+                    onBack = { leaveRetroArch() },
+                )
             }
 
             Screen.Drivers -> {

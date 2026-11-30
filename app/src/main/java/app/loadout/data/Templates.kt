@@ -30,7 +30,8 @@ data class ResolutionKey(val file: String, val key: String)
 data class SettingValue(val file: String, val key: String, val value: String)
 
 /**
- * hotkeys: the settings that make up the hotkeys, left out when the user keeps their own.
+ * hotkeys: settings the user chooses on a screen of their own (the hotkeys and the menu's
+ *   style), which Emulator settings therefore leaves as they are.
  * shaderOn: the settings changed when the shader option is on.
  */
 @Serializable

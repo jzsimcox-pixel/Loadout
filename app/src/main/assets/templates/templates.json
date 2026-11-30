@@ -110,6 +110,10 @@
         {
           "file": "retroarch/retroarch.cfg.patch",
           "key": "quit_press_twice"
+        },
+        {
+          "file": "retroarch/retroarch.cfg.patch",
+          "key": "menu_driver"
         }
       ],
       "shaderOn": [

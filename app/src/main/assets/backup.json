@@ -1,0 +1,404 @@
+{
+  "version": 1,
+  "skip": [
+    "cache",
+    "caches",
+    "shader_cache",
+    "shadercache",
+    "shaders_cache",
+    "shader",
+    "shaders",
+    "logs",
+    "log",
+    "crash",
+    "crashes",
+    "dump",
+    "dumps",
+    "screenshots",
+    "covers",
+    "textures",
+    "load",
+    "resourcepacks",
+    "tmp",
+    "temp"
+  ],
+  "general": {
+    "states": [
+      "(^|/)(states?|sstates|savestates?|statesaves|ppsspp_state)/",
+      "\\.(state|savestate)(\\.auto)?$",
+      "\\.st[0-9]$"
+    ],
+    "saves": [
+      "(^|/)(saves?|savedata|savegames?|memcards?|memory ?cards?|sram|battery)/",
+      "\\.(sav|srm|mcd|mcr|mpk|eep|sra|fla|gci|vmu|ps2)$"
+    ],
+    "settings": [
+      "(^|/)(config|configs|inis|settings|gamesettings|inputprofiles|controllerprofiles|profiles|mappings|remaps|controls)/",
+      "^[^/]+\\.(ini|cfg|conf|json|xml|toml|yml|yaml|opt)$"
+    ]
+  },
+  "fallbackRoot": "{{INTERNAL}}/Android/data/{{PKG}}/files",
+  "emulators": {
+    "RetroArch": {
+      "roots": [
+        {
+          "path": "{{RETROARCH_SAVES}}",
+          "kind": "saves"
+        },
+        {
+          "path": "{{RETROARCH_STATES}}",
+          "kind": "states"
+        },
+        {
+          "path": "{{INTERNAL}}/RetroArch/config",
+          "kind": "settings"
+        },
+        {
+          "path": "{{INTERNAL}}/Android/data/{{PKG}}/files",
+          "rest": false,
+          "rules": {
+            "settings": [
+              "^retroarch\\.cfg$"
+            ]
+          }
+        }
+      ]
+    },
+    "Dolphin": {
+      "roots": [
+        {
+          "path": "{{INTERNAL}}/Android/data/{{PKG}}/files",
+          "rules": {
+            "states": [
+              "^StateSaves/"
+            ],
+            "saves": [
+              "^GC/",
+              "^Wii/"
+            ],
+            "settings": [
+              "^Config/",
+              "^GameSettings/"
+            ]
+          }
+        }
+      ]
+    },
+    "DuckStation": {
+      "roots": [
+        {
+          "path": "{{INTERNAL}}/Android/data/{{PKG}}/files",
+          "rules": {
+            "states": [
+              "^savestates/"
+            ],
+            "saves": [
+              "^memcards/"
+            ],
+            "settings": [
+              "^settings\\.ini$",
+              "^gamesettings/",
+              "^inputprofiles/"
+            ]
+          }
+        }
+      ]
+    },
+    "PPSSPP": {
+      "roots": [
+        {
+          "path": "{{INTERNAL}}/PSP",
+          "rules": {
+            "states": [
+              "^PPSSPP_STATE/"
+            ],
+            "saves": [
+              "^SAVEDATA/"
+            ],
+            "settings": [
+              "^SYSTEM/[^/]+\\.ini$"
+            ]
+          }
+        },
+        {
+          "path": "{{INTERNAL}}/Android/data/{{PKG}}/files/PSP",
+          "rules": {
+            "states": [
+              "^PPSSPP_STATE/"
+            ],
+            "saves": [
+              "^SAVEDATA/"
+            ],
+            "settings": [
+              "^SYSTEM/[^/]+\\.ini$"
+            ]
+          }
+        }
+      ]
+    },
+    "ARMSX2": {
+      "roots": [
+        {
+          "path": "{{INTERNAL}}/Armsx2",
+          "rules": {
+            "states": [
+              "^sstates/"
+            ],
+            "saves": [
+              "^memcards/"
+            ],
+            "settings": [
+              "^[^/]+\\.(ini|json)$",
+              "^inis/",
+              "^gamesettings/",
+              "^inputprofiles/"
+            ]
+          }
+        },
+        {
+          "path": "{{INTERNAL}}/Android/data/{{PKG}}/files",
+          "rules": {
+            "states": [
+              "^sstates/"
+            ],
+            "saves": [
+              "^memcards/"
+            ],
+            "settings": [
+              "^[^/]+\\.(ini|json)$",
+              "^inis/",
+              "^gamesettings/",
+              "^inputprofiles/"
+            ]
+          }
+        }
+      ]
+    },
+    "NetherSX2": {
+      "roots": [
+        {
+          "path": "{{INTERNAL}}/Android/data/{{PKG}}/files",
+          "rules": {
+            "states": [
+              "^sstates/"
+            ],
+            "saves": [
+              "^memcards/"
+            ],
+            "settings": [
+              "^[^/]+\\.(ini|json)$",
+              "^inis/",
+              "^gamesettings/",
+              "^inputprofiles/"
+            ]
+          }
+        }
+      ]
+    },
+    "Eden": {
+      "roots": [
+        {
+          "path": "{{INTERNAL}}/Android/data/{{PKG}}/files",
+          "rules": {
+            "saves": [
+              "^nand/user/save/",
+              "^nand/system/save/8000000000000010/"
+            ],
+            "settings": [
+              "^config/"
+            ]
+          }
+        }
+      ],
+      "note": "Eden's saves belong to its user profile, which is copied with them."
+    },
+    "Azahar": {
+      "roots": [
+        {
+          "find": "sdmc/Nintendo 3DS",
+          "rules": {
+            "states": [
+              "^states/"
+            ],
+            "saves": [
+              "^sdmc/Nintendo 3DS/[^/]+/[^/]+/title/[^/]+/[^/]+/data/",
+              "^sdmc/Nintendo 3DS/[^/]+/[^/]+/extdata/",
+              "^nand/data/[^/]+/(sysdata|extdata)/"
+            ],
+            "settings": [
+              "^config/"
+            ]
+          }
+        },
+        {
+          "path": "{{INTERNAL}}/Android/data/{{PKG}}/files",
+          "alsoGeneral": true,
+          "rules": {
+            "states": [
+              "^states/"
+            ]
+          }
+        }
+      ],
+      "note": "Azahar keeps its files in the folder you chose when you first opened it."
+    },
+    "Flycast": {
+      "roots": [
+        {
+          "path": "{{INTERNAL}}/Android/data/{{PKG}}/files",
+          "alsoGeneral": true,
+          "rules": {
+            "states": [
+              "\\.state$"
+            ],
+            "saves": [
+              "(^|/)vmu_save_[^/]*\\.bin$"
+            ],
+            "settings": [
+              "^emu\\.cfg$",
+              "^mappings/"
+            ]
+          }
+        }
+      ]
+    },
+    "Cemu": {
+      "roots": [
+        {
+          "path": "{{INTERNAL}}/Android/data/{{PKG}}/files",
+          "alsoGeneral": true,
+          "rules": {
+            "saves": [
+              "^mlc01/usr/save/"
+            ],
+            "settings": [
+              "^settings\\.xml$",
+              "^controllerProfiles/",
+              "^gameProfiles/"
+            ]
+          }
+        }
+      ]
+    },
+    "Vita3K": {
+      "roots": [
+        {
+          "path": "{{INTERNAL}}/Android/data/{{PKG}}/files",
+          "alsoGeneral": true,
+          "rules": {
+            "saves": [
+              "(^|/)ux0/user/[^/]+/savedata/"
+            ],
+            "settings": [
+              "(^|/)config\\.yml$"
+            ]
+          }
+        }
+      ]
+    },
+    "hakuX": {
+      "roots": [
+        {
+          "path": "{{INTERNAL}}/Android/data/{{PKG}}/files",
+          "alsoGeneral": true,
+          "rules": {
+            "saves": [
+              "\\.qcow2$",
+              "(^|/)eeprom\\.bin$"
+            ],
+            "settings": [
+              "(^|/)xemu\\.toml$"
+            ]
+          }
+        }
+      ],
+      "note": "An Xbox keeps its saves on its hard disk, so the whole disk image is copied."
+    },
+    "Mupen64Plus FZ": {
+      "roots": [
+        {
+          "path": "{{INTERNAL}}/Android/data/{{PKG}}/files",
+          "alsoGeneral": true,
+          "rules": {
+            "states": [
+              "^GameData/.*/(AutoSaves|SlotSaves|UserSaves)/"
+            ],
+            "saves": [
+              "^GameData/.*/SramData/"
+            ]
+          }
+        }
+      ]
+    },
+    "ARMSX3": {
+      "roots": [
+        {
+          "path": "{{INTERNAL}}/Android/data/{{PKG}}/files",
+          "rules": {
+            "saves": [
+              "(^|/)dev_hdd0/home/[^/]+/(savedata|trophy)/"
+            ],
+            "settings": [
+              "(^|/)config\\.yml$",
+              "(^|/)custom_configs/",
+              "(^|/)input_configs/",
+              "^[^/]+\\.(ini|json|yml|toml)$"
+            ]
+          }
+        }
+      ]
+    },
+    "aPS3e": {
+      "roots": [
+        {
+          "path": "{{INTERNAL}}/Android/data/{{PKG}}/files",
+          "rules": {
+            "saves": [
+              "(^|/)dev_hdd0/home/[^/]+/(savedata|trophy)/"
+            ],
+            "settings": [
+              "(^|/)config\\.yml$",
+              "(^|/)custom_configs/",
+              "(^|/)input_configs/",
+              "^[^/]+\\.(ini|json|yml|toml)$"
+            ]
+          }
+        }
+      ]
+    },
+    "RPCSX": {
+      "roots": [
+        {
+          "path": "{{INTERNAL}}/Android/data/{{PKG}}/files",
+          "rules": {
+            "saves": [
+              "(^|/)dev_hdd0/home/[^/]+/(savedata|trophy)/"
+            ],
+            "settings": [
+              "(^|/)config\\.yml$",
+              "(^|/)custom_configs/",
+              "(^|/)input_configs/",
+              "^[^/]+\\.(ini|json|yml|toml)$"
+            ]
+          }
+        }
+      ]
+    },
+    "WatermelonDS": {
+      "roots": [
+        {
+          "path": "{{INTERNAL}}/Android/data/{{PKG}}/files"
+        }
+      ],
+      "note": "WatermelonDS keeps saves next to the games unless you changed that."
+    },
+    "melonDS": {
+      "roots": [
+        {
+          "path": "{{INTERNAL}}/Android/data/{{PKG}}/files"
+        }
+      ],
+      "note": "melonDS keeps saves next to the games unless you changed that."
+    }
+  }
+}

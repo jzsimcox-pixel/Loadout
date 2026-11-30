@@ -64,6 +64,9 @@ object InstallManager {
     private val main = Handler(Looper.getMainLooper())
     private val sessions = HashMap<String, Int>()
 
+    /** The recipe behind each name seen so far, so a finished install can be described in full. */
+    private val recipes = java.util.concurrent.ConcurrentHashMap<String, Emulator>()
+
     private fun set(name: String, state: InstallState) {
         main.post { states[name] = state }
     }
@@ -127,6 +130,7 @@ object InstallManager {
 
     /** Updates the state from what is on the device, without downloading anything. */
     fun refresh(context: Context, emulator: Emulator) {
+        recipes[emulator.name] = emulator
         val current = states[emulator.name]
         if (current?.busy == true || current == InstallState.WaitingForApproval || current is InstallState.Failed) return
         val app = context.applicationContext
@@ -215,6 +219,7 @@ object InstallManager {
     private val releases = HashMap<String, String>()
 
     private fun run(app: Context, emulator: Emulator, source: Source) {
+        recipes[emulator.name] = emulator
         try {
             abandon(app, emulator.name)
             val found = findInstalled(app, emulator)
@@ -322,7 +327,7 @@ object InstallManager {
         val installed = packageId?.let { info(context, it) }
         set(
             emulatorName,
-            if (installed != null) installedState(describe(context, installed), null) else InstallState.Installed("unknown"),
+            if (installed != null) installedState(describe(context, installed), recipes[emulatorName]) else InstallState.Installed("unknown"),
         )
     }
 

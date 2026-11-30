@@ -82,10 +82,10 @@ import app.loadout.storage.StandaloneState
 import app.loadout.storage.Storage
 import app.loadout.storage.VolumeScan
 
-private val ScreenPadding = PaddingValues(horizontal = 28.dp, vertical = 16.dp)
+internal val ScreenPadding = PaddingValues(horizontal = 28.dp, vertical = 16.dp)
 
 @Composable
-private fun TopBar(left: String, right: String) {
+internal fun TopBar(left: String, right: String) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -97,7 +97,7 @@ private fun TopBar(left: String, right: String) {
 }
 
 @Composable
-private fun BottomBar(content: @Composable RowScope.() -> Unit) {
+internal fun BottomBar(content: @Composable RowScope.() -> Unit) {
     Column {
         Box(
             Modifier
@@ -117,7 +117,7 @@ private fun BottomBar(content: @Composable RowScope.() -> Unit) {
     }
 }
 
-private fun requestFocusSafely(requester: FocusRequester) {
+internal fun requestFocusSafely(requester: FocusRequester) {
     try {
         requester.requestFocus()
     } catch (_: IllegalStateException) {
@@ -801,7 +801,7 @@ fun ReviewScreen(
 }
 
 @Composable
-private fun SetupRow(name: String, value: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+internal fun SetupRow(name: String, value: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     var focused by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(8.dp)
     Row(
@@ -933,9 +933,9 @@ private fun changeText(change: SettingChange): String {
     }
 }
 
-private fun plural(count: Int, one: String, many: String): String = if (count == 1) "1 $one" else "$count $many"
+internal fun plural(count: Int, one: String, many: String): String = if (count == 1) "1 $one" else "$count $many"
 
-private fun sizeText(bytes: Long): String = when {
+internal fun sizeText(bytes: Long): String = when {
     bytes >= 1_000_000_000 -> String.format("%.1f GB", bytes / 1_000_000_000.0)
     bytes >= 1_000_000 -> "${bytes / 1_000_000} MB"
     else -> "${maxOf(1, bytes / 1000)} KB"

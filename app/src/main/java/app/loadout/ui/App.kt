@@ -35,6 +35,8 @@ import app.loadout.debug.LinkStep
 import app.loadout.debug.PairingService
 import app.loadout.device.DeviceDetector
 import app.loadout.install.AppMatcher
+import app.loadout.install.BackupHookup
+import app.loadout.install.BackupView
 import app.loadout.install.BiosHookup
 import app.loadout.install.BiosView
 import app.loadout.install.Drivers
@@ -43,13 +45,19 @@ import app.loadout.install.EsdeHookup
 import app.loadout.install.EsdeView
 import app.loadout.install.InstallManager
 import app.loadout.install.InstallState
+import app.loadout.install.RestoreView
 import app.loadout.install.SettingsHookup
 import app.loadout.install.SettingsView
 import app.loadout.install.Updates
 import app.loadout.install.UpdatesView
+import app.loadout.storage.BackupKind
+import app.loadout.storage.BackupPlanner
+import app.loadout.storage.Backups
 import app.loadout.storage.EsdePick
+import app.loadout.storage.FoundBackup
 import app.loadout.storage.Keeper
 import app.loadout.storage.Prefs
+import app.loadout.storage.RestorePlanner
 import app.loadout.storage.SetupFile
 import app.loadout.storage.SetupFiles
 import app.loadout.storage.Storage
@@ -70,6 +78,8 @@ private sealed interface Screen {
     data object Drivers : Screen
     data object Updates : Screen
     data object Settings : Screen
+    data object Backup : Screen
+    data class Restore(val backup: FoundBackup) : Screen
     data object Link : Screen
 }
 
@@ -130,6 +140,19 @@ fun LoadoutApp(catalog: Catalog, resumeCount: Int, crashReport: String?, onCrash
     var settingsView by remember { mutableStateOf<SettingsView>(SettingsView.Loading) }
     var settingsMessage by remember { mutableStateOf<String?>(null) }
     var settingsReload by remember { mutableIntStateOf(0) }
+    var backupView by remember { mutableStateOf<BackupView>(BackupView.Loading) }
+    var backupMessage by remember { mutableStateOf<String?>(null) }
+    var backupReload by remember { mutableIntStateOf(0) }
+    var backupPlace by remember { mutableIntStateOf(0) }
+    // Everything else in an emulator's folder can be very large, so it starts left out.
+    var backupOff by remember { mutableStateOf(setOf(BackupKind.OTHER.id)) }
+    var backupWorking by remember { mutableStateOf<String?>(null) }
+    var restoreView by remember { mutableStateOf<RestoreView>(RestoreView.Loading) }
+    var restoreMessage by remember { mutableStateOf<String?>(null) }
+    var restoreReload by remember { mutableIntStateOf(0) }
+    var restoreReplace by remember { mutableStateOf(false) }
+    // The screen the wireless debugging guide was opened from, and goes back to.
+    var linkReturn by remember { mutableStateOf<Screen>(Screen.Settings) }
     var linkChecks by remember { mutableStateOf<LinkChecks?>(null) }
     var linkBusy by remember { mutableStateOf(false) }
     var linkReload by remember { mutableIntStateOf(0) }
@@ -214,17 +237,54 @@ fun LoadoutApp(catalog: Catalog, resumeCount: Int, crashReport: String?, onCrash
         screen = Screen.Tools
     }
 
+    /** Leaves the wireless debugging guide for the screen it was opened from, which looks again. */
     fun backToSettings() {
-        settingsView = SettingsView.Loading
-        settingsMessage = null
-        settingsReload += 1
-        screen = Screen.Settings
+        when (val origin = linkReturn) {
+            Screen.Backup -> {
+                backupView = BackupView.Loading
+                backupMessage = null
+                backupReload += 1
+                screen = Screen.Backup
+            }
+            is Screen.Restore -> {
+                restoreView = RestoreView.Loading
+                restoreMessage = null
+                restoreReload += 1
+                screen = origin
+            }
+            else -> {
+                settingsView = SettingsView.Loading
+                settingsMessage = null
+                settingsReload += 1
+                screen = Screen.Settings
+            }
+        }
+        linkReturn = Screen.Settings
+    }
+
+    fun openLinkGuide(from: Screen) {
+        linkReturn = from
+        linkChecks = null
+        linkReload += 1
+        screen = Screen.Link
+    }
+
+    fun openBackup() {
+        backupView = BackupView.Loading
+        backupReload += 1
+        screen = Screen.Backup
     }
 
     BackHandler(enabled = screen != Screen.Detect) {
         val current = screen
-        if (current == Screen.Settings || current == Screen.Bios) {
+        // A copy that is under way finishes before the screen is left.
+        if (backupWorking != null) return@BackHandler
+        if (current == Screen.Settings || current == Screen.Bios || current == Screen.Backup) {
             leaveSettings()
+            return@BackHandler
+        }
+        if (current is Screen.Restore) {
+            openBackup()
             return@BackHandler
         }
         if (current == Screen.Link) {
@@ -454,6 +514,10 @@ fun LoadoutApp(catalog: Catalog, resumeCount: Int, crashReport: String?, onCrash
                     settingsMessage = null
                     screen = Screen.Settings
                 },
+                Triple("Back up and restore", "saves, states, settings and BIOS, for a new device") {
+                    backupMessage = null
+                    openBackup()
+                },
                 Triple("Graphics drivers", "download drivers for this device's chip") {
                     driversView = DriversView.Loading
                     driversMessage = null
@@ -635,12 +699,107 @@ fun LoadoutApp(catalog: Catalog, resumeCount: Int, crashReport: String?, onCrash
                         settingsReload += 1
                     }
                 },
-                onSetUpLink = {
-                    linkChecks = null
-                    linkReload += 1
-                    screen = Screen.Link
-                },
+                onSetUpLink = { openLinkGuide(Screen.Settings) },
                 onBack = { leaveSettings() },
+            )
+        }
+
+        Screen.Backup -> {
+            LaunchedEffect(backupReload, resumeCount) {
+                // Coming back from another app must not restart the list while a copy is running.
+                if (backupWorking == null) backupView = withContext(Dispatchers.IO) { BackupHookup.load(context, catalog) }
+            }
+            val ready = backupView as? BackupView.Ready
+            val place = ready?.places?.getOrNull(backupPlace)
+            BackupScreen(
+                view = backupView,
+                place = backupPlace,
+                off = backupOff,
+                working = backupWorking,
+                message = backupMessage,
+                onPlace = {
+                    if (ready != null && ready.places.size > 1) backupPlace = (backupPlace + 1) % ready.places.size
+                },
+                onToggle = { kind -> backupOff = if (kind.id in backupOff) backupOff - kind.id else backupOff + kind.id },
+                onBackUp = {
+                    if (ready != null && place != null) {
+                        val items = BackupHookup.items(ready, place, backupOff)
+                        val bytes = items.sumOf { it.size }
+                        if (bytes + 50_000_000L > place.free) {
+                            backupMessage = "There isn't room on ${if (place.removable) "the card" else "this handheld"} for this backup. Leave something out, or free some space."
+                        } else {
+                            backupMessage = null
+                            backupWorking = "Copying ${items.size} files…"
+                            scope.launch {
+                                val (dir, failed) = withContext(Dispatchers.IO) {
+                                    val dir = Backups.freshDir(place.root, device.profileId, java.time.LocalDate.now().toString())
+                                    dir to BackupPlanner.run(
+                                        items,
+                                        dir,
+                                        device.displayName,
+                                        device.profileId,
+                                        java.time.LocalDate.now().toString(),
+                                    ) { done ->
+                                        if (done % 10 == 0) scope.launch { backupWorking = "Copying $done of ${items.size} files…" }
+                                    }
+                                }
+                                val done = items.size - failed.size
+                                backupMessage = when {
+                                    done == 0 -> "Nothing could be copied to ${dir.path}. The card may be full or read-only."
+                                    failed.isEmpty() -> "Done. $done ${if (done == 1) "file" else "files"} copied to ${dir.path}. The originals are where they were."
+                                    else -> "$done copied to ${dir.path}, ${failed.size} could not be copied. Close the emulators and try again."
+                                }
+                                backupWorking = null
+                                backupReload += 1
+                            }
+                        }
+                    }
+                },
+                onRestore = { backup ->
+                    restoreView = RestoreView.Loading
+                    restoreMessage = null
+                    restoreReplace = false
+                    screen = Screen.Restore(backup)
+                },
+                onSetUpLink = { openLinkGuide(Screen.Backup) },
+                onBack = { leaveSettings() },
+            )
+        }
+
+        is Screen.Restore -> {
+            LaunchedEffect(restoreReload, resumeCount, current.backup) {
+                if (backupWorking == null) {
+                    restoreView = withContext(Dispatchers.IO) { BackupHookup.loadRestore(context, catalog, current.backup) }
+                }
+            }
+            RestoreScreen(
+                view = restoreView,
+                replace = restoreReplace,
+                working = backupWorking,
+                message = restoreMessage,
+                onReplace = { restoreReplace = !restoreReplace },
+                onApply = { rows ->
+                    val replace = restoreReplace
+                    val total = RestorePlanner.count(rows, replace)
+                    backupWorking = "Copying $total files…"
+                    scope.launch {
+                        val failed = withContext(Dispatchers.IO) {
+                            RestorePlanner.apply(rows, replace) { done ->
+                                if (done % 10 == 0) scope.launch { backupWorking = "Copying $done of $total files…" }
+                            }
+                        }
+                        val done = total - failed.size
+                        restoreMessage = if (failed.isEmpty()) {
+                            "Done. $done ${if (done == 1) "file" else "files"} restored. Open Emulator settings next to fit them to this screen."
+                        } else {
+                            "$done restored, ${failed.size} could not be written. Close the emulators and try again."
+                        }
+                        backupWorking = null
+                        restoreReload += 1
+                    }
+                },
+                onSetUpLink = { openLinkGuide(current) },
+                onBack = { openBackup() },
             )
         }
 

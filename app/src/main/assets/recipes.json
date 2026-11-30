@@ -1086,7 +1086,12 @@
         "rpx"
       ],
       "emulator": {
-        "name": "Cemu"
+        "name": "Cemu",
+        "source": {
+          "type": "github",
+          "repo": "SSimco/Cemu",
+          "assets": []
+        }
       },
       "alternates": [],
       "support": "experimental",

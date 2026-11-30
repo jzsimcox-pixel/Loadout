@@ -38,6 +38,12 @@ data class BiosSet(
     val sniff: String = "",
     val standalone: Map<String, String> = emptyMap(),
     val optionalWith: List<String> = emptyList(),
+    /** Keys or firmware the emulator takes in through its own menus. Loadout finds them and copies nothing. */
+    val importOnly: Boolean = false,
+    /** What the emulator needs, in words, shown when nothing was found. */
+    val what: String = "",
+    /** Regular expressions for file names that count, for files recognised by name alone. */
+    val names: List<String> = emptyList(),
 )
 
 @Serializable

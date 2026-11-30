@@ -846,6 +846,65 @@
     "Yaba Sanshiro 2",
     "RetroArch (YabaSanshiro)"
    ]
+  },
+  {
+   "system": "switch",
+   "need": "required",
+   "mode": "any",
+   "files": [],
+   "importOnly": true,
+   "what": "prod.keys and a firmware zip",
+   "names": [
+    "(?i)^prod\\.keys$",
+    "(?i)^title\\.keys$",
+    "(?i)firmware.*\\.zip$"
+   ]
+  },
+  {
+   "system": "ps3",
+   "need": "required",
+   "mode": "any",
+   "files": [],
+   "importOnly": true,
+   "what": "the PS3 firmware file, PS3UPDAT.PUP",
+   "names": [
+    "(?i)^ps3updat\\.pup$"
+   ]
+  },
+  {
+   "system": "xbox",
+   "need": "required",
+   "mode": "any",
+   "files": [],
+   "importOnly": true,
+   "what": "the MCPX boot ROM, a BIOS and a hard disk image",
+   "names": [
+    "(?i)^mcpx.*\\.bin$",
+    "(?i)^(complex|cromwell|evox).*\\.bin$",
+    "(?i)\\.qcow2$"
+   ]
+  },
+  {
+   "system": "wiiu",
+   "need": "optional",
+   "mode": "any",
+   "files": [],
+   "importOnly": true,
+   "what": "keys.txt, only for encrypted games",
+   "names": [
+    "(?i)^keys\\.txt$"
+   ]
+  },
+  {
+   "system": "n3ds",
+   "need": "optional",
+   "mode": "any",
+   "files": [],
+   "importOnly": true,
+   "what": "aes_keys.txt, only for encrypted games",
+   "names": [
+    "(?i)^aes_keys\\.txt$"
+   ]
   }
  ]
 }

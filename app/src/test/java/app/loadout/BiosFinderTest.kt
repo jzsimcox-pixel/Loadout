@@ -43,6 +43,10 @@ class BiosFinderTest {
             BiosSet("dreamcast", "optional", "any", listOf(entry("dc/dc_boot.bin", 6))),
             BiosSet("ps2", "required", "any", emptyList(), keepName = true, sniff = "ps2"),
             BiosSet("saturn", "required", "any", listOf(entry("saturn.bin", 7)), optionalWith = listOf("Yaba")),
+            BiosSet(
+                "switch", "required", "any", importOnly = true, what = "prod.keys and a firmware zip",
+                names = listOf("(?i)^prod\\.keys$", "(?i)firmware.*\\.zip$"),
+            ),
         ),
     )
 
@@ -238,6 +242,33 @@ class BiosFinderTest {
     }
 
     @Test
+    fun keysAndFirmwareAreFoundByNameAndNeverCopied() {
+        put("BIOS/us.bin", bytes(1, 512))
+        put("Switch stuff/Prod.keys", "a = 1".toByteArray())
+        put("Switch stuff/Firmware 19.0.1.zip", ByteArray(64))
+        put("Switch stuff/my prod.keys.txt", "x".toByteArray())
+        val found = scan()
+        val home = BiosPlanner.home(found, File(temp.root, "x"))
+        // Two files beside an emulator don't outvote the one real BIOS folder.
+        assertEquals(File(temp.root, "BIOS"), home)
+
+        val row = BiosPlanner.plan(listOf(pick("switch", "Eden", choose = true)), catalog, found, home).single()
+        assertTrue(row.importOnly)
+        assertEquals(BiosStatus.IN_PLACE, row.status)
+        assertEquals(2, row.found)
+        assertTrue(row.copies.isEmpty())
+        assertEquals(
+            listOf("Switch stuff/Firmware 19.0.1.zip", "Switch stuff/Prod.keys").map { File(temp.root, it).path },
+            row.locations,
+        )
+
+        val none = BiosPlanner.plan(listOf(pick("switch", "Eden", choose = true)), catalog, emptyList(), home).single()
+        assertEquals(BiosStatus.MISSING, none.status)
+        assertTrue(none.required)
+        assertEquals("prod.keys and a firmware zip", none.what)
+    }
+
+    @Test
     fun theBundledListCoversSystemsLoadoutKnows() {
         val bundled = BiosList.parse(File("src/main/assets/bios.json").readText())
         val systems = Recipes.parse(File("src/main/assets/recipes.json").readText())
@@ -246,7 +277,9 @@ class BiosFinderTest {
             assertTrue(set.system, systems.byId(set.system) != null)
             assertTrue(set.system, set.mode == "any" || set.mode == "all")
             assertTrue(set.system, set.need == "required" || set.need == "optional")
-            assertTrue(set.system, set.files.isNotEmpty())
+            assertTrue(set.system, set.files.isNotEmpty() || set.names.isNotEmpty())
+            set.names.forEach { Regex(it) }
+            assertEquals(set.system, set.importOnly, set.what.isNotBlank())
             for (file in set.files) {
                 assertTrue(file.name, file.size > 0)
                 assertTrue(file.name, file.md5.all { it.matches(Regex("[0-9a-f]{32}")) })

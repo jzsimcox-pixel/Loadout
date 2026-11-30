@@ -1400,6 +1400,10 @@ private fun biosText(row: BiosRow, included: Boolean): String {
         StandaloneState.CHOOSE -> " · pick it inside ${row.emulator}"
         StandaloneState.COPY, StandaloneState.NONE -> ""
     }
+    if (row.importOnly) {
+        return if (row.status == BiosStatus.MISSING) "none found outside ${row.emulator} · $need"
+        else "${plural(row.found, "file", "files")} found · import inside ${row.emulator}"
+    }
     return when (row.status) {
         BiosStatus.MISSING ->
             if (row.ownFolder) "none found outside ${row.emulator} · $need" else "none found · $need"
@@ -1461,7 +1465,7 @@ fun BiosScreen(
         ) {
             if (ready != null && rows.isEmpty()) {
                 Label(
-                    "None of your selected systems uses a BIOS that Loadout places.",
+                    "None of your selected systems uses a BIOS, keys or firmware.",
                     size = 14.sp,
                     color = Palette.Muted,
                     modifier = Modifier.padding(12.dp),
@@ -1479,6 +1483,18 @@ fun BiosScreen(
                     },
                     modifier = if (index == 0) Modifier.focusRequester(firstFocus) else Modifier,
                 )
+                if (row.importOnly) {
+                    val lines = if (row.locations.isEmpty()) listOf("${row.emulator} takes ${row.what}") else row.locations.take(6)
+                    for (line in lines) {
+                        Label(
+                            line,
+                            size = 12.sp,
+                            color = Palette.Muted,
+                            maxLines = 1,
+                            modifier = Modifier.padding(start = 22.dp, end = 10.dp, bottom = 4.dp),
+                        )
+                    }
+                }
                 if (row.status == BiosStatus.COPY && included) {
                     val shown = row.copies.take(6)
                     for (copy in shown) {

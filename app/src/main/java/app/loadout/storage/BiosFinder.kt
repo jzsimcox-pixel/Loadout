@@ -78,6 +78,7 @@ object BiosScanner {
         val loose = HashMap<String, Pair<BiosSet, BiosFile>>()
         val sizes = HashSet<Long>()
         val ps2: BiosSet? = catalog.sets.firstOrNull { it.sniff == "ps2" }
+        val named = catalog.sets.flatMap { set -> set.names.map { Regex(it) to set } }
 
         init {
             for (set in catalog.sets) for (file in set.files) {
@@ -91,6 +92,10 @@ object BiosScanner {
 
     /** Recognises one file, or returns null. Only files of a known size are read. */
     private fun recognise(file: File, index: Index): FoundBios? {
+        // Keys and firmware go by name: their contents differ from console to console.
+        index.named.firstOrNull { (pattern, _) -> pattern.containsMatchIn(file.name) }?.let { (_, set) ->
+            return FoundBios(file, set, null)
+        }
         val size = file.length()
         if (size !in index.sizes) return null
         index.byMd5[md5(file)]?.let { (set, entry) -> return FoundBios(file, set, entry) }
@@ -161,6 +166,10 @@ data class BiosRow(
     val ownFolder: Boolean = false,
     /** BIOS files already sitting in the emulator's own folder, when Loadout could look. */
     val inEmulator: List<String> = emptyList(),
+    /** Keys or firmware the emulator imports itself. locations: where each file was found. */
+    val importOnly: Boolean = false,
+    val what: String = "",
+    val locations: List<String> = emptyList(),
 )
 
 /** One selected system: its title, the emulator in use, and that emulator's BIOS folder if it has one. */
@@ -200,7 +209,8 @@ object BiosPlanner {
 
     /** The folder holding the most recognised files, or fallback when none were found. */
     fun home(found: List<FoundBios>, fallback: File): File {
-        val votes = found.groupingBy { vote(it) }.eachCount()
+        // Keys and firmware are often kept beside an emulator, so they don't say where the BIOS folder is.
+        val votes = found.filterNot { it.set.importOnly }.groupingBy { vote(it) }.eachCount()
         return votes.entries.sortedWith(
             compareByDescending<Map.Entry<File, Int>> { it.value }
                 .thenByDescending { it.key.name.lowercase() in HOME_NAMES }
@@ -233,6 +243,24 @@ object BiosPlanner {
         val set = catalog.forSystem(pick.systemId) ?: return@mapNotNull null
         val mine = found.filter { it.set.system == set.system }
         val byKey = mine.groupBy { it.key }
+        if (set.importOnly) {
+            // Nothing is copied: the emulator takes these in itself, so the row says where they are.
+            return@mapNotNull BiosRow(
+                systemId = pick.systemId,
+                title = pick.title,
+                status = if (byKey.isEmpty()) BiosStatus.MISSING else BiosStatus.IN_PLACE,
+                required = set.need == "required",
+                found = byKey.size,
+                needed = 1,
+                copies = emptyList(),
+                emulator = pick.emulator,
+                standalone = StandaloneState.NONE,
+                ownFolder = true,
+                importOnly = true,
+                what = set.what,
+                locations = byKey.values.map { it.first().file.path }.sorted(),
+            )
+        }
         val placedKeys = byKey.filterValues { copies -> copies.any { inHome(it, home) } }.keys
 
         val copies = ArrayList<BiosCopy>()

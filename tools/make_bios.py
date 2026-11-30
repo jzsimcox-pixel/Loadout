@@ -42,6 +42,22 @@ SETS = [
 ]
 
 
+# Keys and firmware that each emulator takes in through its own menus. They differ from console
+# to console, so they are recognised by file name alone, and Loadout only reports where they are.
+IMPORTS = [
+    dict(system="switch", need="required", what="prod.keys and a firmware zip",
+         names=[r"(?i)^prod\.keys$", r"(?i)^title\.keys$", r"(?i)firmware.*\.zip$"]),
+    dict(system="ps3", need="required", what="the PS3 firmware file, PS3UPDAT.PUP",
+         names=[r"(?i)^ps3updat\.pup$"]),
+    dict(system="xbox", need="required", what="the MCPX boot ROM, a BIOS and a hard disk image",
+         names=[r"(?i)^mcpx.*\.bin$", r"(?i)^(complex|cromwell|evox).*\.bin$", r"(?i)\.qcow2$"]),
+    dict(system="wiiu", need="optional", what="keys.txt, only for encrypted games",
+         names=[r"(?i)^keys\.txt$"]),
+    dict(system="n3ds", need="optional", what="aes_keys.txt, only for encrypted games",
+         names=[r"(?i)^aes_keys\.txt$"]),
+]
+
+
 def read_dat(path):
     """Returns {section: [(name, size, md5)]} in file order."""
     sections, current = {}, None
@@ -93,6 +109,9 @@ def build(dat):
             if key in spec:
                 item[key] = spec[key]
         sets.append(item)
+    for spec in IMPORTS:
+        sets.append({"system": spec["system"], "need": spec["need"], "mode": "any", "files": [],
+                     "importOnly": True, "what": spec["what"], "names": spec["names"]})
     return {"version": 1, "source": "libretro-database System.dat", "sets": sets}
 
 

@@ -140,6 +140,14 @@ object Prefs {
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putString("release:$emulatorName", release).apply()
     }
 
+    /** A choice such as "shader" or "hotkeys". Null means the user has not chosen. */
+    fun loadOption(context: Context, name: String): String? =
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).getString("option:$name", null)
+
+    fun saveOption(context: Context, name: String, value: String) {
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putString("option:$name", value).apply()
+    }
+
     fun saveSelection(context: Context, selected: Set<String>) {
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
             .edit()

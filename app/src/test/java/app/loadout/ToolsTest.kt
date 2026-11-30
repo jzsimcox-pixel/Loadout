@@ -1,6 +1,7 @@
 package app.loadout
 
 import app.loadout.data.Source
+import app.loadout.data.Templates
 import app.loadout.install.DriverFit
 import app.loadout.install.DriverGuide
 import app.loadout.install.GitHubReleases
@@ -8,6 +9,9 @@ import app.loadout.install.UpdateStatus
 import app.loadout.install.Updates
 import app.loadout.storage.Keeper
 import app.loadout.storage.ResolutionFit
+import app.loadout.storage.SetupFile
+import app.loadout.storage.SetupFiles
+import app.loadout.storage.TemplateOptions
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -92,6 +96,53 @@ class ToolsTest {
         assertEquals(json.replace("2.5", "3.5"), ResolutionFit.apply(json, listOf("upscaleFloat"), taller, keepPoint = true))
         // The screen the settings were tuned on changes nothing.
         assertEquals(ini, ResolutionFit.apply(ini, listOf("InternalResolution"), 1.0))
+    }
+
+    @Test
+    fun optionsAdjustATemplateBeforeItIsCompared() {
+        val cfg = "video_driver = \"vulkan\"\ninput_exit_emulator_btn = \"108\"\nquit_press_twice = \"true\"\nvideo_shader_enable = \"false\"\n"
+        val kept = TemplateOptions.drop(cfg, listOf("input_exit_emulator_btn", "quit_press_twice"))
+        assertEquals("video_driver = \"vulkan\"\nvideo_shader_enable = \"false\"\n", kept)
+        assertEquals(cfg, TemplateOptions.drop(cfg, emptyList()))
+        assertEquals(
+            cfg.replace("enable = \"false\"", "enable = \"true\""),
+            TemplateOptions.set(cfg, "video_shader_enable", "true"),
+        )
+    }
+
+    @Test
+    fun theRealRetroArchTemplateHasEveryOptionSetting() {
+        val manifest = Templates.parse(File("src/main/assets/templates/templates.json").readText())
+        val retroarch = manifest.emulators.getValue("RetroArch")
+        assertTrue(retroarch.hotkeys.isNotEmpty() && retroarch.shaderOn.isNotEmpty())
+        for (setting in retroarch.hotkeys.map { it.file to it.key } + retroarch.shaderOn.map { it.file to it.key }) {
+            val text = File("src/main/assets/templates", setting.first).readText()
+            assertTrue(setting.second, TemplateOptions.drop(text, listOf(setting.second)) != text)
+        }
+        // Switching the shader on writes its preset, which is otherwise left out.
+        assertTrue(retroarch.files.any { it.optional == "shader" })
+    }
+
+    @Test
+    fun aSavedSetupIsReadBackOnAnotherDevice() {
+        val card = temp.newFolder("card")
+        val odin = SetupFile(
+            device = "AYN Odin 2 Portal", profile = "ayn-odin2-portal", savedOn = "2026-11-30",
+            systems = listOf("nes", "psx"), emulators = mapOf("psx" to "RetroArch (SwanStation)"),
+            options = mapOf("shader" to "off"),
+        )
+        val file = SetupFiles.write(card, odin)
+        assertEquals("setup-ayn-odin2-portal.json", file.name)
+        SetupFiles.write(card, odin.copy(device = "AYN Thor", profile = "ayn-thor", savedOn = "2026-12-01", systems = listOf("nds")))
+        File(card, "Loadout/setup-broken.json").writeText("{ not json")
+        File(card, "Loadout/notes.txt").writeText("hello")
+
+        val found = SetupFiles.find(listOf(card, temp.newFolder("empty")))
+        assertEquals(listOf("ayn-thor", "ayn-odin2-portal"), found.map { it.second.profile })
+        assertEquals(odin, found[1].second)
+        // Saving again from the same device replaces only that device's file.
+        SetupFiles.write(card, odin.copy(savedOn = "2026-12-05"))
+        assertEquals(2, SetupFiles.find(listOf(card)).size)
     }
 
     @Test

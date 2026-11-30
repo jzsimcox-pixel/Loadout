@@ -119,6 +119,7 @@ object SettingsPlanner {
         templates: EmulatorTemplates,
         values: Map<String, String>,
         closedDoor: FileDoor? = null,
+        extras: Set<String> = emptySet(),
         readTemplate: (String) -> String?,
     ): SettingsRow {
         val planned = ArrayList<PlannedFile>()
@@ -128,7 +129,7 @@ object SettingsPlanner {
         var notCreated = 0
         for (file in templates.files) {
             // Extras such as a shader are only written once the user has asked for them.
-            if (file.optional.isNotEmpty()) continue
+            if (file.optional.isNotEmpty() && file.optional !in extras) continue
             val rootPath = Placeholders.fill(file.root, values)
             if (Placeholders.unresolved(rootPath)) continue
             val door: FileDoor = try {

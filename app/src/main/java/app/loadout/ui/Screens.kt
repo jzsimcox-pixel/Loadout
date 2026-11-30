@@ -1155,7 +1155,7 @@ fun SettingsScreen(
 
 /** The list of things Loadout can set up once the emulators are installed. */
 @Composable
-fun ToolsScreen(tools: List<Triple<String, String, () -> Unit>>, onBack: () -> Unit) {
+fun ToolsScreen(tools: List<Triple<String, String, () -> Unit>>, message: String?, onBack: () -> Unit) {
     val firstFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) { requestFocusSafely(firstFocus) }
     Column(
@@ -1167,9 +1167,10 @@ fun ToolsScreen(tools: List<Triple<String, String, () -> Unit>>, onBack: () -> U
     ) {
         TopBar("Setup tools", "Loadout")
         Label(
-            "Each tool shows what it would do before it changes anything. Work down the list on a new device, or open one on its own.",
+            message
+                ?: "Each tool shows what it would do before it changes anything. Work down the list on a new device, or open one on its own.",
             size = 13.sp,
-            color = Palette.Muted,
+            color = if (message != null) Palette.Text else Palette.Muted,
         )
         Column(
             modifier = Modifier
@@ -1346,9 +1347,9 @@ fun DriversScreen(
         ) {
             rows.forEachIndexed { index, row ->
                 val fit = when (row.fit) {
-                    DriverFit.LISTED -> "its notes list your chip · "
-                    DriverFit.OTHER -> "its notes list other chips · "
-                    DriverFit.UNSAID -> ""
+                    DriverFit.LISTED -> "its notes name your chip · "
+                    // Notes often name other chips in passing, which says nothing about this one.
+                    DriverFit.OTHER, DriverFit.UNSAID -> ""
                 }
                 val state = when {
                     working == row.tag -> "downloading…"

@@ -25,10 +25,20 @@ data class TemplateFile(
 @Serializable
 data class ResolutionKey(val file: String, val key: String)
 
+/** A setting given a different value when an option is switched on. */
+@Serializable
+data class SettingValue(val file: String, val key: String, val value: String)
+
+/**
+ * hotkeys: the settings that make up the hotkeys, left out when the user keeps their own.
+ * shaderOn: the settings changed when the shader option is on.
+ */
 @Serializable
 data class EmulatorTemplates(
     val files: List<TemplateFile> = emptyList(),
     val resolution: List<ResolutionKey> = emptyList(),
+    val hotkeys: List<ResolutionKey> = emptyList(),
+    val shaderOn: List<SettingValue> = emptyList(),
 )
 
 /**

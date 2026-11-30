@@ -12,6 +12,7 @@ import app.loadout.device.DeviceInfo
 import app.loadout.storage.Prefs
 import app.loadout.storage.ResolutionFit
 import app.loadout.storage.SettingsPlanner
+import app.loadout.storage.TemplateOptions
 import app.loadout.storage.SettingsRow
 import app.loadout.storage.SettingsStatus
 import java.io.File
@@ -56,6 +57,9 @@ object SettingsHookup {
         }
         val internal = Environment.getExternalStorageDirectory().path
         val factor = if (manifest.tunedHeight > 0) screenHeight(context).toDouble() / manifest.tunedHeight else 1.0
+        val shader = Prefs.loadOption(context, "shader") == "on"
+        val hotkeys = Prefs.loadOption(context, "hotkeys") != "off"
+        val extras = if (shader) setOf("shader") else emptySet()
         val closedDoor = if (reconnect(context)) DebugLink.door(context) else null
         val emulators = catalog.systems.flatMap { listOf(it.emulator) + it.alternates }
 
@@ -77,9 +81,19 @@ object SettingsHookup {
                     Prefs.loadEmulatorBios(context, name)?.let { "PS2_BIOS_FILE" to it },
                 )
                 // On a screen of another height, the resolution settings are scaled to match it.
-                SettingsPlanner.plan(name, templates, values, closedDoor) { path ->
+                SettingsPlanner.plan(name, templates, values, closedDoor, extras) { path ->
                     val names = templates.resolution.filter { it.file == path }.map { it.key.substringAfterLast('/') }
-                    asset(context, path)?.let { ResolutionFit.apply(it, names, factor, keepPoint = path.endsWith(".json")) }
+                    asset(context, path)?.let { text ->
+                        var fitted = ResolutionFit.apply(text, names, factor, keepPoint = path.endsWith(".json"))
+                        // With hotkeys off, the emulator keeps whichever hotkeys it already has.
+                        if (!hotkeys) fitted = TemplateOptions.drop(fitted, templates.hotkeys.filter { it.file == path }.map { it.key })
+                        if (shader) {
+                            for (change in templates.shaderOn.filter { it.file == path }) {
+                                fitted = TemplateOptions.set(fitted, change.key, change.value)
+                            }
+                        }
+                        fitted
+                    }
                 }
             }
         }

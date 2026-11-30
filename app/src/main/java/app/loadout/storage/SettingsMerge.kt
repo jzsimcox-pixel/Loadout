@@ -60,6 +60,24 @@ object ResolutionFit {
     }
 }
 
+/** Adjusts a template for the options the user chose, before it is compared with the device. */
+object TemplateOptions {
+    private fun starts(name: String) = Regex("^\\s*\"?${Regex.escape(name)}\"?\\s*[=:]")
+
+    /** Removes the named settings, so the emulator keeps whatever it has for them. */
+    fun drop(template: String, names: List<String>): String {
+        if (names.isEmpty()) return template
+        val patterns = names.map(::starts)
+        return template.split("\n").filterNot { line -> patterns.any { it.containsMatchIn(line) } }.joinToString("\n")
+    }
+
+    /** Gives one setting a new value, keeping the line's own quoting. */
+    fun set(template: String, name: String, value: String): String =
+        Regex("(?m)^(\\s*\"?${Regex.escape(name)}\"?\\s*[=:]\\s*\"?)([^\"\\n,]*)").replace(template) {
+            it.groupValues[1] + value
+        }
+}
+
 /** A file as a list of lines that can be put back together with its own line endings. */
 private class Lines(text: String) {
     private val eol = if (text.contains("\r\n")) "\r\n" else "\n"

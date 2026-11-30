@@ -197,6 +197,13 @@ manifest = {
             ],
             "resolution": [{"file": "retroarch/config/SwanStation/SwanStation.opt",
                             "key": "swanstation_GPU_ResolutionScale"}],
+            # Left out of the template when the user keeps their own hotkeys.
+            "hotkeys": [{"file": "retroarch/retroarch.cfg.patch", "key": k} for k in (
+                "input_enable_hotkey_btn", "input_exit_emulator_btn", "input_save_state_btn",
+                "input_load_state_btn", "input_hold_fast_forward_btn", "input_menu_toggle_btn",
+                "input_fps_toggle_btn", "input_menu_toggle_gamepad_combo", "input_quit_gamepad_combo",
+                "quit_press_twice")],
+            "shaderOn": [{"file": "retroarch/retroarch.cfg.patch", "key": "video_shader_enable", "value": "true"}],
         },
         "Dolphin": {
             "files": [{"template": "dolphin/" + n, "root": "{{INTERNAL}}/Android/data/{{PKG}}/files",

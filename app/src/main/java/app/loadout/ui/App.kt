@@ -52,6 +52,8 @@ import app.loadout.storage.Keeper
 import app.loadout.storage.LogoIndex
 import app.loadout.storage.LogoRenderer
 import app.loadout.storage.Prefs
+import app.loadout.storage.SetupFile
+import app.loadout.storage.SetupFiles
 import app.loadout.storage.Storage
 import app.loadout.storage.VolumeScan
 import java.io.File
@@ -120,6 +122,11 @@ fun LoadoutApp(catalog: Catalog, resumeCount: Int, crashReport: String?, onCrash
     var biosView by remember { mutableStateOf<BiosView>(BiosView.Loading) }
     var biosMessage by remember { mutableStateOf<String?>(null) }
     var biosReload by remember { mutableIntStateOf(0) }
+    var toolsMessage by remember { mutableStateOf<String?>(null) }
+    var toolsReload by remember { mutableIntStateOf(0) }
+    var savedSetups by remember { mutableStateOf<List<Pair<File, SetupFile>>>(emptyList()) }
+    var shaderOn by remember { mutableStateOf(Prefs.loadOption(context, "shader") == "on") }
+    var hotkeysOn by remember { mutableStateOf(Prefs.loadOption(context, "hotkeys") != "off") }
     var driversView by remember { mutableStateOf<DriversView>(DriversView.Loading) }
     var driversMessage by remember { mutableStateOf<String?>(null) }
     var driversWorking by remember { mutableStateOf<String?>(null) }
@@ -416,7 +423,10 @@ fun LoadoutApp(catalog: Catalog, resumeCount: Int, crashReport: String?, onCrash
                 emulatorFor = { chosenEmulator(it) },
                 onOpen = { screen = Screen.Detail(it, fromReview = true) },
                 onFoldersCreated = { rescanCount += 1 },
-                onTools = { screen = Screen.Tools },
+                onTools = {
+                    toolsMessage = null
+                    screen = Screen.Tools
+                },
                 onBack = { screen = Screen.Systems },
             )
         }
@@ -463,8 +473,12 @@ fun LoadoutApp(catalog: Catalog, resumeCount: Int, crashReport: String?, onCrash
             )
         }
 
-        Screen.Tools -> ToolsScreen(
-            tools = listOf(
+        Screen.Tools -> {
+            LaunchedEffect(toolsReload, volume) {
+                savedSetups = withContext(Dispatchers.IO) { SetupFiles.find(Storage.volumeRoots(context)) }
+            }
+            val mine = savedSetups.firstOrNull { it.second.profile == device.profileId }?.second
+            val steps = listOf<Triple<String, String, () -> Unit>>(
                 Triple("Set up ES-DE", "point ES-DE at your emulators") {
                     esdeView = EsdeView.Loading
                     esdeMessage = null
@@ -489,9 +503,77 @@ fun LoadoutApp(catalog: Catalog, resumeCount: Int, crashReport: String?, onCrash
                     updatesView = UpdatesView.Loading
                     screen = Screen.Updates
                 },
-            ),
-            onBack = { screen = Screen.Review },
-        )
+                Triple(
+                    "RetroArch hotkeys",
+                    if (hotkeysOn) "on · Select + Start quits, R1 saves, L1 loads · A to turn off" else "off · your own hotkeys are kept · A to turn on",
+                ) {
+                    hotkeysOn = !hotkeysOn
+                    Prefs.saveOption(context, "hotkeys", if (hotkeysOn) "on" else "off")
+                    toolsMessage = "Hotkeys ${if (hotkeysOn) "on" else "off"}. Open Emulator settings to see and apply the change."
+                },
+                Triple(
+                    "RetroArch CRT shader",
+                    if (shaderOn) "on · A to turn off" else "off · A to turn on",
+                ) {
+                    shaderOn = !shaderOn
+                    Prefs.saveOption(context, "shader", if (shaderOn) "on" else "off")
+                    toolsMessage = if (shaderOn) {
+                        "CRT shader on. RetroArch needs its slang shaders first: Main Menu, Online Updater, Update Slang Shaders. Then open Emulator settings to apply."
+                    } else {
+                        "CRT shader off. Open Emulator settings to apply."
+                    }
+                },
+                Triple(
+                    "Save this setup",
+                    if (mine != null) "saved ${mine.savedOn} · A to save again" else "write it to the card for another device",
+                ) {
+                    val root = volume?.root ?: Environment.getExternalStorageDirectory()
+                    val setup = SetupFile(
+                        device = device.displayName,
+                        profile = device.profileId,
+                        savedOn = java.time.LocalDate.now().toString(),
+                        systems = catalog.systems.filter { it.id in chosen }.map { it.id },
+                        emulators = catalog.systems.filter { it.id in chosen }.associate { it.id to chosenEmulator(it).name },
+                        options = mapOf("shader" to if (shaderOn) "on" else "off", "hotkeys" to if (hotkeysOn) "on" else "off"),
+                    )
+                    scope.launch {
+                        toolsMessage = withContext(Dispatchers.IO) {
+                            try {
+                                "Saved to ${SetupFiles.write(root, setup).path}. Games, saves and settings files are not in it."
+                            } catch (_: Exception) {
+                                "Loadout couldn't write to ${root.path}. The card may be read-only."
+                            }
+                        }
+                        toolsReload += 1
+                    }
+                },
+            ) + savedSetups.filter { it.second.profile != device.profileId }.map { (_, setup) ->
+                Triple<String, String, () -> Unit>(
+                    "Use the ${setup.device} setup",
+                    "${setup.systems.size} systems · saved ${setup.savedOn}",
+                ) {
+                    val next = setup.systems.filter { catalog.byId(it) != null }.toSet()
+                    selected = next
+                    Prefs.saveSelection(context, next)
+                    for ((id, name) in setup.emulators) {
+                        val recipe = catalog.byId(id) ?: continue
+                        if ((listOf(recipe.emulator) + recipe.alternates).none { it.name == name }) continue
+                        choices[id] = name
+                        Prefs.saveEmulatorChoice(context, id, name)
+                    }
+                    setup.options["shader"]?.let {
+                        shaderOn = it == "on"
+                        Prefs.saveOption(context, "shader", it)
+                    }
+                    setup.options["hotkeys"]?.let {
+                        hotkeysOn = it != "off"
+                        Prefs.saveOption(context, "hotkeys", it)
+                    }
+                    toolsMessage = "Now using the ${setup.device} setup: ${next.size} systems. Go back to Your setup to install what's missing."
+                }
+            }
+            ToolsScreen(tools = steps, message = toolsMessage, onBack = { screen = Screen.Review })
+        }
 
         Screen.Drivers -> {
             LaunchedEffect(driversReload) {

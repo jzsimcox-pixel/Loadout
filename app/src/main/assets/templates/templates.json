@@ -69,6 +69,55 @@
           "file": "retroarch/config/SwanStation/SwanStation.opt",
           "key": "swanstation_GPU_ResolutionScale"
         }
+      ],
+      "hotkeys": [
+        {
+          "file": "retroarch/retroarch.cfg.patch",
+          "key": "input_enable_hotkey_btn"
+        },
+        {
+          "file": "retroarch/retroarch.cfg.patch",
+          "key": "input_exit_emulator_btn"
+        },
+        {
+          "file": "retroarch/retroarch.cfg.patch",
+          "key": "input_save_state_btn"
+        },
+        {
+          "file": "retroarch/retroarch.cfg.patch",
+          "key": "input_load_state_btn"
+        },
+        {
+          "file": "retroarch/retroarch.cfg.patch",
+          "key": "input_hold_fast_forward_btn"
+        },
+        {
+          "file": "retroarch/retroarch.cfg.patch",
+          "key": "input_menu_toggle_btn"
+        },
+        {
+          "file": "retroarch/retroarch.cfg.patch",
+          "key": "input_fps_toggle_btn"
+        },
+        {
+          "file": "retroarch/retroarch.cfg.patch",
+          "key": "input_menu_toggle_gamepad_combo"
+        },
+        {
+          "file": "retroarch/retroarch.cfg.patch",
+          "key": "input_quit_gamepad_combo"
+        },
+        {
+          "file": "retroarch/retroarch.cfg.patch",
+          "key": "quit_press_twice"
+        }
+      ],
+      "shaderOn": [
+        {
+          "file": "retroarch/retroarch.cfg.patch",
+          "key": "video_shader_enable",
+          "value": "true"
+        }
       ]
     },
     "Dolphin": {

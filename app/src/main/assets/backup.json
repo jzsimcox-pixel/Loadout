@@ -133,8 +133,24 @@
               "^SYSTEM/[^/]+\\.ini$"
             ]
           }
+        },
+        {
+          "find": "PSP/SYSTEM",
+          "path": "PSP",
+          "rules": {
+            "states": [
+              "^PPSSPP_STATE/"
+            ],
+            "saves": [
+              "^SAVEDATA/"
+            ],
+            "settings": [
+              "^SYSTEM/[^/]+\\.ini$"
+            ]
+          }
         }
-      ]
+      ],
+      "note": "PPSSPP keeps its PSP folder wherever you pointed it; Loadout looks near the top of the card and the handheld."
     },
     "ARMSX2": {
       "roots": [
@@ -311,8 +327,7 @@
             ]
           }
         }
-      ],
-      "note": "An Xbox keeps its saves on its hard disk, so the whole disk image is copied."
+      ]
     },
     "Mupen64Plus FZ": {
       "roots": [

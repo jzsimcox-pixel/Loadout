@@ -151,11 +151,12 @@ object BackupHookup {
      * The door that opens path, or null when there is nothing there. closed is set when the
      * folder may exist but Android keeps it shut and there is no connection.
      */
-    private fun doorFor(path: String, link: TreeDoor?, closed: () -> Unit): TreeDoor? {
+    private fun doorFor(context: Context, path: String, link: TreeDoor?, closed: () -> Unit): TreeDoor? {
         if (DirectTree.isDir(path)) return DirectTree
         val appFolder = protectedFolder.find(path)?.groupValues?.get(1) ?: return null
         // When Loadout can list the app's folder, a missing folder inside it really is missing.
-        if (DirectTree.isDir(appFolder)) return null
+        // The same goes when it can see other apps' folders and this app has none yet.
+        if (DirectTree.isDir(appFolder) || seesAppFolders(context, appFolder)) return null
         if (link == null) {
             closed()
             return null
@@ -167,21 +168,31 @@ object BackupHookup {
         }
     }
 
+    /**
+     * True when this device shows Loadout the folders of other apps. Then an app with no
+     * folder simply has not been opened yet, rather than being kept closed by Android.
+     */
+    private fun seesAppFolders(context: Context, appFolder: String): Boolean {
+        val all = File(appFolder).parentFile?.list() ?: return false
+        return all.any { it != context.packageName }
+    }
+
     private fun sources(context: Context, map: BackupMap, emulators: List<Pair<String, InstalledApp>>, link: TreeDoor?): List<BackupSource> {
         val internal = Environment.getExternalStorageDirectory().path
         val volumes = Storage.volumeRoots(context)
         return emulators.map { (name, app) ->
             val fill = values(context, name, app, link)
             var locked = false
-            val roots = map.rootsFor(name).mapNotNull { spec ->
-                val located = if (spec.find.isNotEmpty()) {
-                    Backups.findMarked(volumes, spec.find)?.path
+            val roots = map.rootsFor(name).flatMap { spec ->
+                val paths = if (spec.find.isNotEmpty()) {
+                    Backups.findAllMarked(volumes, spec.find).map { if (spec.path.isEmpty()) it.path else File(it, spec.path).path }
                 } else {
-                    Placeholders.fill(spec.path, fill).takeUnless { Placeholders.unresolved(it) }
+                    listOfNotNull(Placeholders.fill(spec.path, fill).takeUnless { Placeholders.unresolved(it) })
                 }
-                val path = located ?: return@mapNotNull null
-                val door = doorFor(path, link) { locked = true } ?: return@mapNotNull null
-                SourceRoot(path, Backups.templated(path, internal, app.packageId), spec, door)
+                paths.mapNotNull { path ->
+                    doorFor(context, path, link) { locked = true }
+                        ?.let { SourceRoot(path, Backups.templated(path, internal, app.packageId), spec, it) }
+                }
             }
             BackupSource(name, roots, locked, map.emulators[name]?.note.orEmpty())
         }
@@ -237,9 +248,13 @@ object BackupHookup {
         fun locate(entry: BackupEntry, link: TreeDoor?): RestoreTarget {
             val app = appFor(entry.emulator) ?: return RestoreTarget.NotInstalled
             val filled = Placeholders.fill(entry.root, mapOf("INTERNAL" to internal, "PKG" to app.packageId))
-            // An emulator whose folder the user chose is looked for first; failing that, its
-            // files go back where they were on the device the backup came from.
-            val path = entry.find.takeIf { it.isNotEmpty() }?.let { Backups.findMarked(volumes, it)?.path } ?: filled
+            // An emulator whose folder the user chose: its files go back where they were when
+            // that folder is here too (a card that moved with them), or else to the folder
+            // found by its marker, or failing both to where they were.
+            val marked = entry.find.takeIf { it.isNotEmpty() && !DirectTree.isDir(filled) }
+                ?.let { Backups.findMarked(volumes, it) }
+                ?.let { if (entry.inside.isEmpty()) it.path else File(it, entry.inside).path }
+            val path = marked ?: filled
             if (path.isEmpty() || Placeholders.unresolved(path)) return RestoreTarget.NoFolder
             val appFolder = protectedFolder.find(path)?.groupValues?.get(1)
             if (appFolder == null) {
@@ -254,7 +269,7 @@ object BackupHookup {
             val home = "$appFolder/files"
             return when {
                 DirectTree.isDir(home) -> RestoreTarget.At(path, DirectTree)
-                DirectTree.isDir(appFolder) -> RestoreTarget.NoFolder
+                DirectTree.isDir(appFolder) || seesAppFolders(context, appFolder) -> RestoreTarget.NoFolder
                 link == null -> RestoreTarget.Locked
                 else -> try {
                     if (link.isDir(home)) RestoreTarget.At(path, link) else RestoreTarget.NoFolder

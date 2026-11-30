@@ -30,8 +30,9 @@ m = {
      "states": ["^savestates/"], "saves": ["^memcards/"],
      "settings": ["^settings\\.ini$", "^gamesettings/", "^inputprofiles/"]}}]},
   "PPSSPP": {"roots": [
-     {"path": p, "rules": {"states": ["^PPSSPP_STATE/"], "saves": ["^SAVEDATA/"], "settings": ["^SYSTEM/[^/]+\\.ini$"]}}
-     for p in ("{{INTERNAL}}/PSP", APP + "/PSP")]},
+     dict(r, rules={"states": ["^PPSSPP_STATE/"], "saves": ["^SAVEDATA/"], "settings": ["^SYSTEM/[^/]+\\.ini$"]})
+     for r in ({"path": "{{INTERNAL}}/PSP"}, {"path": APP + "/PSP"}, {"find": "PSP/SYSTEM", "path": "PSP"})],
+     "note": "PPSSPP keeps its PSP folder wherever you pointed it; Loadout looks near the top of the card and the handheld."},
   "ARMSX2": {"roots": [{"path": "{{INTERNAL}}/Armsx2", "rules": ps2}, {"path": APP, "rules": ps2}]},
   "NetherSX2": {"roots": [{"path": APP, "rules": ps2}]},
   "Eden": {"roots": [{"path": APP, "rules": {
@@ -52,8 +53,7 @@ m = {
   "Vita3K": {"roots": [{"path": APP, "alsoGeneral": True, "rules": {
      "saves": ["(^|/)ux0/user/[^/]+/savedata/"], "settings": ["(^|/)config\\.yml$"]}}]},
   "hakuX": {"roots": [{"path": APP, "alsoGeneral": True, "rules": {
-     "saves": ["\\.qcow2$", "(^|/)eeprom\\.bin$"], "settings": ["(^|/)xemu\\.toml$"]}}],
-     "note": "An Xbox keeps its saves on its hard disk, so the whole disk image is copied."},
+     "saves": ["\\.qcow2$", "(^|/)eeprom\\.bin$"], "settings": ["(^|/)xemu\\.toml$"]}}]},
   "Mupen64Plus FZ": {"roots": [{"path": APP, "alsoGeneral": True, "rules": {
      "states": ["^GameData/.*/(AutoSaves|SlotSaves|UserSaves)/"], "saves": ["^GameData/.*/SramData/"]}}]},
   "ARMSX3": {"roots": [{"path": APP, "rules": ps3}]},

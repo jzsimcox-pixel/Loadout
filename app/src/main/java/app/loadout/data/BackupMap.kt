@@ -17,10 +17,11 @@ data class BackupRules(
 /**
  * One folder an emulator keeps its files in.
  *
- * path: the folder, with {{NAME}} placeholders. Left empty when find is used instead.
+ * path: the folder, with {{NAME}} placeholders.
  * find: a path that only exists inside this emulator's folder. A folder near the top of
  *   internal storage or the card that holds it is taken to be the emulator's, for emulators
- *   that let the user choose where their folder goes.
+ *   that let the user choose where their folder goes. path is then the folder to use inside
+ *   the one that was found, or empty for the found folder itself.
  * kind: when set, every file in the folder is of this kind.
  * rules: how to sort the folder's files. Without them, the general rules are used.
  * alsoGeneral: use the general rules as well, for files the folder's own rules do not name.

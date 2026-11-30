@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.sp
 import app.loadout.install.BackupHookup
 import app.loadout.install.BackupView
 import app.loadout.install.RestoreView
+import app.loadout.storage.BackupGroup
 import app.loadout.storage.BackupKind
 import app.loadout.storage.FoundBackup
 import app.loadout.storage.RestorePlanner
@@ -45,6 +46,13 @@ private fun Detail(text: String, maxLines: Int = 2) {
 
 private fun names(list: List<String>, limit: Int = 8): String =
     if (list.size > limit) list.take(limit - 1).joinToString(", ") + " and ${list.size - limit + 1} more" else list.joinToString(", ")
+
+/** Each emulator in the group with how much it adds, biggest first, so the heavy ones stand out. */
+private fun bySize(group: BackupGroup): List<String> =
+    group.items.groupBy { it.emulator }
+        .map { (emulator, items) -> emulator to items.sumOf { it.size } }
+        .sortedByDescending { it.second }
+        .map { (emulator, bytes) -> "$emulator ${sizeText(bytes)}" }
 
 // ---------------------------------------------------------------- Back up
 
@@ -125,8 +133,8 @@ fun BackupScreen(
                     Detail(
                         when (group.kind) {
                             BackupKind.BIOS -> "Not on ${if (target.removable) "the card" else "this handheld"} yet: ${names(group.emulators, 5)}"
-                            BackupKind.OTHER -> "Everything else in their folders, such as installed updates: ${names(group.emulators)}"
-                            else -> names(group.emulators)
+                            BackupKind.OTHER -> "Everything else in their folders, such as installed updates: ${names(bySize(group))}"
+                            else -> names(bySize(group))
                         },
                     )
                 }

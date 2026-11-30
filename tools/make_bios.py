@@ -49,7 +49,8 @@ IMPORTS = [
          names=[r"(?i)^prod\.keys$", r"(?i)^title\.keys$", r"(?i)firmware.*\.zip$"]),
     dict(system="ps3", need="required", what="the PS3 firmware file, PS3UPDAT.PUP",
          names=[r"(?i)^ps3updat\.pup$"]),
-    dict(system="xbox", need="required", what="the MCPX boot ROM, a BIOS and a hard disk image",
+    # hakuX says it needs none of these; other Xbox emulators do.
+    dict(system="xbox", need="required", optionalWith=["hakuX"], what="the MCPX boot ROM, a BIOS and a hard disk image",
          names=[r"(?i)^mcpx.*\.bin$", r"(?i)^(complex|cromwell|evox).*\.bin$", r"(?i)\.qcow2$"]),
     dict(system="wiiu", need="optional", what="keys.txt, only for encrypted games",
          names=[r"(?i)^keys\.txt$"]),
@@ -110,8 +111,11 @@ def build(dat):
                 item[key] = spec[key]
         sets.append(item)
     for spec in IMPORTS:
-        sets.append({"system": spec["system"], "need": spec["need"], "mode": "any", "files": [],
-                     "importOnly": True, "what": spec["what"], "names": spec["names"]})
+        item = {"system": spec["system"], "need": spec["need"], "mode": "any", "files": [],
+                "importOnly": True, "what": spec["what"], "names": spec["names"]}
+        if "optionalWith" in spec:
+            item["optionalWith"] = spec["optionalWith"]
+        sets.append(item)
     return {"version": 1, "source": "libretro-database System.dat", "sets": sets}
 
 

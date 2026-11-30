@@ -151,6 +151,8 @@ class BackupItem(
     val folder: String,
     val root: String,
     val find: String,
+    /** With find: the folder used inside the one the marker found. */
+    val inside: String,
     val source: String,
     val path: String,
     val size: Long,
@@ -183,6 +185,8 @@ data class BackupEntry(
     val root: String = "",
     /** The marker that found the emulator's folder, for one the user places themselves. */
     val find: String = "",
+    /** With find: the folder used inside the one the marker found. */
+    val inside: String = "",
     val files: Int = 0,
     val bytes: Long = 0,
 )
@@ -270,18 +274,18 @@ object Backups {
      * Looks for the folder that holds marker, among the volumes themselves and the folders in
      * their top two levels. Used for an emulator whose folder the user chose themselves.
      */
-    fun findMarked(volumes: List<File>, marker: String): File? {
+    fun findMarked(volumes: List<File>, marker: String): File? = findAllMarked(volumes, marker).firstOrNull()
+
+    /** Every folder that holds marker, in the order the volumes were given. */
+    fun findAllMarked(volumes: List<File>, marker: String): List<File> {
         fun candidates(dir: File): List<File> =
             dir.listFiles().orEmpty()
                 .filter { it.isDirectory && !it.name.startsWith(".") && it.name.lowercase() !in notSearched }
                 .sortedBy { it.name.lowercase() }
-        for (volume in volumes) {
+        return volumes.flatMap { volume ->
             val first = candidates(volume)
-            for (dir in listOf(volume) + first + first.flatMap(::candidates)) {
-                if (File(dir, marker).exists()) return dir
-            }
+            (listOf(volume) + first + first.flatMap(::candidates)).filter { File(it, marker).exists() }
         }
-        return null
     }
 }
 
@@ -325,6 +329,7 @@ object BackupPlanner {
                         folder = "${Backups.safeName(source.emulator)}/${kind.id}/$index",
                         root = root.template,
                         find = root.spec.find,
+                        inside = if (root.spec.find.isEmpty()) "" else root.spec.path,
                         source = full,
                         path = path,
                         size = size,
@@ -353,11 +358,14 @@ object BackupPlanner {
      */
     fun bios(found: List<FoundBios>, volume: File): BackupGroup? {
         val prefix = volume.path.trimEnd('/') + "/"
+        // Two files are the same when they have the same name and length: a newer prod.keys
+        // is not passed over because an older one is already there.
+        fun identity(bios: FoundBios) = Triple(bios.set.system, bios.key, bios.file.length())
         val elsewhere = found.filterNot { it.file.path.startsWith(prefix) || "/${Backups.FOLDER}/" in it.file.path }
-        val onVolume = found.filter { it.file.path.startsWith(prefix) }.map { it.set.system to it.key }.toSet()
+        val onVolume = found.filter { it.file.path.startsWith(prefix) }.map(::identity).toSet()
         val items = elsewhere
-            .filterNot { (it.set.system to it.key) in onVolume }
-            .distinctBy { it.set.system to it.key }
+            .filterNot { identity(it) in onVolume }
+            .distinctBy(::identity)
             .map { bios ->
                 BackupItem(
                     emulator = "BIOS",
@@ -365,6 +373,7 @@ object BackupPlanner {
                     folder = "BIOS",
                     root = "",
                     find = "",
+                    inside = "",
                     source = bios.file.path,
                     // The name Loadout knows the file by, which no other file in the set shares.
                     path = "${bios.set.system}/${bios.entry?.name ?: bios.file.name}",
@@ -400,7 +409,7 @@ object BackupPlanner {
         }
         val entries = done.groupBy { it.folder }.map { (folder, files) ->
             val first = files.first()
-            BackupEntry(first.emulator, first.kind.id, folder, first.root, first.find, files.size, files.sumOf { it.size })
+            BackupEntry(first.emulator, first.kind.id, folder, first.root, first.find, first.inside, files.size, files.sumOf { it.size })
         }
         if (done.isNotEmpty()) Backups.write(dir, BackupManifest(device = device, profile = profile, savedOn = savedOn, entries = entries))
         return failed

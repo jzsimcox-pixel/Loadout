@@ -44,7 +44,7 @@ class BackupTest {
     private fun source(emulator: String, home: File, extra: Map<String, String> = emptyMap()): BackupSource {
         val roots = map.rootsFor(emulator).mapNotNull { spec ->
             val path = spec.path.replace(appFolder, home.path).let { extra.entries.fold(it) { text, (key, value) -> text.replace(key, value) } }
-            if (path.isEmpty() || "{{" in path || !File(path).isDirectory) null else SourceRoot(path, spec.path, spec, DirectTree)
+            if (spec.find.isNotEmpty() || "{{" in path || !File(path).isDirectory) null else SourceRoot(path, spec.path, spec, DirectTree)
         }
         return BackupSource(emulator, roots, note = map.emulators[emulator]?.note.orEmpty())
     }
@@ -61,7 +61,7 @@ class BackupTest {
             assertTrue("$name is not an emulator Loadout knows", name in known)
             assertTrue("$name has no folders", entry.roots.isNotEmpty())
             for (root in entry.roots) {
-                assertTrue("$name: a folder needs a path or a marker", root.path.isNotEmpty() != root.find.isNotEmpty())
+                assertTrue("$name: a folder needs a path or a marker", root.path.isNotEmpty() || root.find.isNotEmpty())
                 assertTrue("$name: unknown kind ${root.kind}", root.kind.isEmpty() || BackupKind.of(root.kind) != null)
                 root.rules?.let(::BackupSorter)
             }
@@ -280,12 +280,14 @@ class BackupTest {
         val switch = BiosSet("switch", importOnly = true)
         val psx = BiosSet("psx", files = listOf(BiosFile("scph5501.bin", 4)))
         val found = listOf(
-            FoundBios(write(card, "Bios/scph5501.bin"), psx, psx.files.single()),
-            FoundBios(write(internal, "Download/SCPH5501.BIN"), psx, psx.files.single()),
+            FoundBios(write(card, "Bios/scph5501.bin", "bios"), psx, psx.files.single()),
+            FoundBios(write(internal, "Download/SCPH5501.BIN", "bios"), psx, psx.files.single()),
             FoundBios(write(card, "New Setup/Firmware.21.0.1.zip"), switch, null),
             FoundBios(write(internal, "Download/prod.keys"), switch, null),
             FoundBios(write(internal, "Download/Firmware.23.0.1.zip"), switch, null),
             FoundBios(write(internal, "Loadout/Backup/old/BIOS/switch/title.keys"), switch, null),
+            // An older copy with the same name does not stand in for the newer one.
+            FoundBios(write(card, "New Setup/prod.keys", "old"), switch, null),
         )
         val toCard = BackupPlanner.bios(found, card)
         assertNotNull(toCard)
@@ -293,7 +295,7 @@ class BackupTest {
         assertEquals(listOf("prod.keys", "Firmware.23.0.1.zip"), toCard.emulators)
         // Going the other way, the card's files are the ones the handheld lacks.
         val toHandheld = BackupPlanner.bios(found, internal)!!
-        assertEquals(listOf("switch/Firmware.21.0.1.zip"), toHandheld.items.map { it.path })
+        assertEquals(listOf("switch/Firmware.21.0.1.zip", "switch/prod.keys"), toHandheld.items.map { it.path })
         assertNull(BackupPlanner.bios(found.take(1), card))
     }
 
@@ -344,6 +346,21 @@ class BackupTest {
         assertEquals(BackupKind.SETTINGS, found["config/config.ini"])
         assertEquals(BackupKind.OTHER, found["sdmc/Nintendo 3DS/0/0/title/00040000/0003/content/game.app"])
         assertEquals("sdmc/Nintendo 3DS", plan.groups.first().items.first().find)
+
+        // PPSSPP's marker finds the folder that holds "PSP"; the files are read from inside it.
+        write(card, "Emulation/PSP/SYSTEM/ppsspp.ini")
+        write(card, "Emulation/PSP/SAVEDATA/ULUS10041/DATA.BIN")
+        write(card, "Emulation/PSP/PPSSPP_STATE/ULUS10041_1.00_0.ppst")
+        val psp = map.rootsFor("PPSSPP").single { it.find.isNotEmpty() }
+        val holder = Backups.findAllMarked(listOf(card), psp.find).single()
+        assertEquals(File(card, "Emulation"), holder)
+        val pspRoot = File(holder, psp.path)
+        val pspPlan = BackupPlanner.plan(listOf(BackupSource("PPSSPP", listOf(SourceRoot(pspRoot.path, pspRoot.path, psp, DirectTree)))), map)
+        assertEquals(
+            mapOf(BackupKind.SAVES to "SAVEDATA/ULUS10041/DATA.BIN", BackupKind.STATES to "PPSSPP_STATE/ULUS10041_1.00_0.ppst", BackupKind.SETTINGS to "SYSTEM/ppsspp.ini"),
+            pspPlan.groups.associate { it.kind to it.items.single().path },
+        )
+        assertEquals("PSP", pspPlan.groups.first().items.first().inside)
         assertEquals(BackupRoot(path = map.fallbackRoot), map.rootsFor("Some New Emulator").single())
     }
 }

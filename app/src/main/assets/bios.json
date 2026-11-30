@@ -882,6 +882,9 @@
     "(?i)^mcpx.*\\.bin$",
     "(?i)^(complex|cromwell|evox).*\\.bin$",
     "(?i)\\.qcow2$"
+   ],
+   "optionalWith": [
+    "hakuX"
    ]
   },
   {

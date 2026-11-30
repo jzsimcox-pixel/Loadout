@@ -1401,8 +1401,12 @@ private fun biosText(row: BiosRow, included: Boolean): String {
         StandaloneState.COPY, StandaloneState.NONE -> ""
     }
     if (row.importOnly) {
-        return if (row.status == BiosStatus.MISSING) "none found outside ${row.emulator} · $need"
-        else "${plural(row.found, "file", "files")} found · import inside ${row.emulator}"
+        // An emulator that already runs games has these inside it, where Loadout doesn't look.
+        return if (row.status == BiosStatus.MISSING) {
+            "none found outside ${row.emulator} · " + if (row.required) "needed unless ${row.emulator} already has them" else "optional"
+        } else {
+            "${plural(row.found, "file", "files")} found · import inside ${row.emulator}"
+        }
     }
     return when (row.status) {
         BiosStatus.MISSING ->
@@ -1484,7 +1488,11 @@ fun BiosScreen(
                     modifier = if (index == 0) Modifier.focusRequester(firstFocus) else Modifier,
                 )
                 if (row.importOnly) {
-                    val lines = if (row.locations.isEmpty()) listOf("${row.emulator} takes ${row.what}") else row.locations.take(6)
+                    val lines = when {
+                        row.locations.isEmpty() -> listOf("${row.emulator} takes ${row.what}")
+                        row.locations.size > 8 -> row.locations.take(7) + "and ${row.locations.size - 7} more"
+                        else -> row.locations
+                    }
                     for (line in lines) {
                         Label(
                             line,

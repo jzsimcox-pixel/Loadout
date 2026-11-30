@@ -258,7 +258,10 @@ object BiosPlanner {
                 ownFolder = true,
                 importOnly = true,
                 what = set.what,
-                locations = byKey.values.map { it.first().file.path }.sorted(),
+                // Keys first, then the rest with the newest-looking name on top.
+                locations = byKey.values.map { it.first().file }
+                    .sortedWith(compareByDescending<File> { it.name.endsWith(".keys", ignoreCase = true) }.thenByDescending { it.name.lowercase() })
+                    .map { it.path },
             )
         }
         val placedKeys = byKey.filterValues { copies -> copies.any { inHome(it, home) } }.keys

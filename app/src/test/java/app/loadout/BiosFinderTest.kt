@@ -258,7 +258,7 @@ class BiosFinderTest {
         assertEquals(2, row.found)
         assertTrue(row.copies.isEmpty())
         assertEquals(
-            listOf("Switch stuff/Firmware 19.0.1.zip", "Switch stuff/Prod.keys").map { File(temp.root, it).path },
+            listOf("Switch stuff/Prod.keys", "Switch stuff/Firmware 19.0.1.zip").map { File(temp.root, it).path },
             row.locations,
         )
 

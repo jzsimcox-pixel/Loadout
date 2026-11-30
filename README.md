@@ -35,12 +35,13 @@ typed into a Loadout notification. Through that connection Loadout only reads
 settings files and overwrites ones that already exist. It switches wireless
 debugging off again when you leave the screen.
 
-## System logos
+## Console pictures
 
-Loadout ships no console logos. Tiles show logos that are already on the
-device: first any images you place in `Loadout/icons` (named after the system
-folder, for example `nes.png` or `ps2.svg`), then the logos inside installed
-ES-DE themes. Without either, a plain icon is shown.
+Each system's tile shows a picture of the console. The pictures ship inside the app, so the
+grid looks the same on a brand-new device. They come from Wikimedia Commons and are in the
+public domain or released under CC0. `app/src/main/assets/consoles/CREDITS.txt` names each
+one's source and author. `tools/console_photos.py` is the script that collected them: it asks
+Commons for every file's licence and keeps only those that are free to use.
 
 ## Planned
 

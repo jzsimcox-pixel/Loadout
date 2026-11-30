@@ -1,0 +1,145 @@
+Console pictures in Loadout
+
+Every picture comes from Wikimedia Commons and is in the public domain or released under CC0,
+as recorded on its Commons page when it was collected. Each was cropped and resized.
+
+nes.jpg
+  NES-Console-Set.jpg
+  by Evan-Amos · Public domain
+  https://commons.wikimedia.org/wiki/File:NES-Console-Set.jpg
+
+snes.jpg
+  SNES-Mod1-Console-Set.jpg
+  by Evan-Amos · Public domain
+  https://commons.wikimedia.org/wiki/File:SNES-Mod1-Console-Set.jpg
+
+genesis.jpg
+  Sega-Genesis-Mod1-Set.jpg
+  by Evan-Amos · Public domain
+  https://commons.wikimedia.org/wiki/File:Sega-Genesis-Mod1-Set.jpg
+
+mastersystem.jpg
+  Sega-Master-System-Set.jpg
+  by Evan-Amos · Public domain
+  https://commons.wikimedia.org/wiki/File:Sega-Master-System-Set.jpg
+
+gamegear.jpg
+  Game-Gear-Handheld.jpg
+  by Evan-Amos · Public domain
+  https://commons.wikimedia.org/wiki/File:Game-Gear-Handheld.jpg
+
+segacd.jpg
+  Sega-CD-Model1-Set.jpg
+  by Evan-Amos · Public domain
+  https://commons.wikimedia.org/wiki/File:Sega-CD-Model1-Set.jpg
+
+gb.jpg
+  Game-Boy-FL.jpg
+  by Evan-Amos · Public domain
+  https://commons.wikimedia.org/wiki/File:Game-Boy-FL.jpg
+
+gbc.jpg
+  Game-Boy-Color-Purple.jpg
+  by Evan-Amos · Public domain
+  https://commons.wikimedia.org/wiki/File:Game-Boy-Color-Purple.jpg
+
+gba.jpg
+  Nintendo-Game-Boy-Advance-Purple-FL.jpg
+  by Evan-Amos · Public domain
+  https://commons.wikimedia.org/wiki/File:Nintendo-Game-Boy-Advance-Purple-FL.jpg
+
+tg16.jpg
+  TurboGrafx16-Console-Set.jpg
+  by Evan-Amos · Public domain
+  https://commons.wikimedia.org/wiki/File:TurboGrafx16-Console-Set.jpg
+
+arcade.jpg
+  Arcade cabinet.png
+  by publicdomainq · CC0
+  https://commons.wikimedia.org/wiki/File:Arcade_cabinet.png
+
+neogeo.jpg
+  Neo-Geo-AES-FL.jpg
+  by Evan-Amos · Public domain
+  https://commons.wikimedia.org/wiki/File:Neo-Geo-AES-FL.jpg
+
+psx.jpg
+  PSX-Console-wController.jpg
+  by Evan-Amos · Public domain
+  https://commons.wikimedia.org/wiki/File:PSX-Console-wController.jpg
+
+n64.jpg
+  N64-Console-Set.jpg
+  by Evan-Amos · Public domain
+  https://commons.wikimedia.org/wiki/File:N64-Console-Set.jpg
+
+nds.jpg
+  Nintendo-DS-Fat-Blue.jpg
+  by Evan-Amos · Public domain
+  https://commons.wikimedia.org/wiki/File:Nintendo-DS-Fat-Blue.jpg
+
+n3ds.jpg
+  Nintendo-3DS-AquaOpen.jpg
+  by Evan-Amos · Public domain
+  https://commons.wikimedia.org/wiki/File:Nintendo-3DS-AquaOpen.jpg
+
+gc.jpg
+  GameCube-Set.jpg
+  by Evan-Amos · Public domain
+  https://commons.wikimedia.org/wiki/File:GameCube-Set.jpg
+
+wii.jpg
+  Wii-console.jpg
+  by Evan-Amos · Public domain
+  https://commons.wikimedia.org/wiki/File:Wii-console.jpg
+
+psp.jpg
+  Psp-1000.jpg
+  by Evan-Amos · Public domain
+  https://commons.wikimedia.org/wiki/File:Psp-1000.jpg
+
+ps2.jpg
+  PS2-Versions.jpg
+  by Evan-Amos · Public domain
+  https://commons.wikimedia.org/wiki/File:PS2-Versions.jpg
+
+switch.jpg
+  Nintendo-Switch-Console-Docked-wJoyConRB.jpg
+  by Evan-Amos · Public domain
+  https://commons.wikimedia.org/wiki/File:Nintendo-Switch-Console-Docked-wJoyConRB.jpg
+
+dreamcast.jpg
+  Sega-Dreamcast-Console-FL.jpg
+  by Evan-Amos · Public domain
+  https://commons.wikimedia.org/wiki/File:Sega-Dreamcast-Console-FL.jpg
+
+saturn.jpg
+  Sega-Saturn-Console-Set-Mk1.jpg
+  by Evan-Amos · Public domain
+  https://commons.wikimedia.org/wiki/File:Sega-Saturn-Console-Set-Mk1.jpg
+
+xbox.jpg
+  Xbox-Console-wDuke-L.jpg
+  by Evan-Amos · Public domain
+  https://commons.wikimedia.org/wiki/File:Xbox-Console-wDuke-L.jpg
+
+psvita.jpg
+  PlayStation-Vita-1101-FL.jpg
+  by Evan-Amos · Public domain
+  https://commons.wikimedia.org/wiki/File:PlayStation-Vita-1101-FL.jpg
+
+ps3.jpg
+  PS3-Consoles-Set.jpg
+  by Evan-Amos · Public domain
+  https://commons.wikimedia.org/wiki/File:PS3-Consoles-Set.jpg
+
+xbox360.jpg
+  Xbox-360S-Console-Set.jpg
+  by Evan-Amos · Public domain
+  https://commons.wikimedia.org/wiki/File:Xbox-360S-Console-Set.jpg
+
+wiiu.jpg
+  Nintendo-Wii-U-Console-FL.jpg
+  by Evan-Amos · Public domain
+  https://commons.wikimedia.org/wiki/File:Nintendo-Wii-U-Console-FL.jpg
+

@@ -3,6 +3,7 @@ package app.loadout.ui
 import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
@@ -44,13 +45,10 @@ import app.loadout.install.InstallManager
 import app.loadout.install.InstallState
 import app.loadout.install.SettingsHookup
 import app.loadout.install.SettingsView
-import app.loadout.install.ThemeInstaller
 import app.loadout.install.Updates
 import app.loadout.install.UpdatesView
 import app.loadout.storage.EsdePick
 import app.loadout.storage.Keeper
-import app.loadout.storage.LogoIndex
-import app.loadout.storage.LogoRenderer
 import app.loadout.storage.Prefs
 import app.loadout.storage.SetupFile
 import app.loadout.storage.SetupFiles
@@ -66,7 +64,6 @@ private sealed interface Screen {
     data object Systems : Screen
     data class Detail(val systemId: String, val fromReview: Boolean) : Screen
     data object Review : Screen
-    data object Theme : Screen
     data object Esde : Screen
     data object Bios : Screen
     data object Tools : Screen
@@ -111,11 +108,8 @@ fun LoadoutApp(catalog: Catalog, resumeCount: Int, crashReport: String?, onCrash
     }
 
     val choices = remember { mutableStateMapOf<String, String>() }
-    // Logos found on the device, by system id. Empty until the scan has run.
-    var logos by remember { mutableStateOf<Map<String, ImageBitmap>>(emptyMap()) }
-    var logoNote by remember { mutableStateOf("") }
-    var logosLoaded by remember { mutableStateOf(false) }
-    var themeSkipped by remember { mutableStateOf(false) }
+    // A picture of each console, shipped inside the app. Empty for the moment it takes to read them.
+    var photos by remember { mutableStateOf<Map<String, ImageBitmap>>(emptyMap()) }
     var esdeView by remember { mutableStateOf<EsdeView>(EsdeView.Loading) }
     var esdeMessage by remember { mutableStateOf<String?>(null) }
     var esdeReload by remember { mutableIntStateOf(0) }
@@ -143,25 +137,17 @@ fun LoadoutApp(catalog: Catalog, resumeCount: Int, crashReport: String?, onCrash
     var linkTried by remember { mutableStateOf<LinkStep?>(null) }
     val scope = rememberCoroutineScope()
 
-    LaunchedEffect(hasAccess, rescanCount) {
-        if (hasAccess) {
-            val (found, note) = withContext(Dispatchers.IO) {
-                val roots = LogoIndex.searchRoots(Storage.volumeRoots(context))
-                val files = LogoIndex.find(roots, catalog)
-                val images = files.mapNotNull { (id, file) ->
-                    LogoRenderer.render(file, 480, 200)?.let { id to it.asImageBitmap() }
-                }.toMap()
-                val text = when {
-                    roots.isEmpty() -> "Logos: none. No theme or icons folder was found on this device."
-                    files.isEmpty() -> "Logos: none found in " + roots.joinToString(", ") { it.path }
-                    images.size < files.size -> "Logos: ${images.size} shown, ${files.size - images.size} could not be drawn."
-                    else -> "Logos: ${images.size} found."
+    LaunchedEffect(Unit) {
+        photos = withContext(Dispatchers.IO) {
+            catalog.systems.mapNotNull { recipe ->
+                try {
+                    context.assets.open("consoles/${recipe.id}.jpg").use { BitmapFactory.decodeStream(it) }
+                        ?.let { recipe.id to it.asImageBitmap() }
+                } catch (_: Exception) {
+                    // A system without a picture falls back to its plain icon.
+                    null
                 }
-                images to text
-            }
-            logos = found
-            logoNote = note
-            logosLoaded = true
+            }.toMap()
         }
     }
 
@@ -269,40 +255,14 @@ fun LoadoutApp(catalog: Catalog, resumeCount: Int, crashReport: String?, onCrash
                 }
             },
             onRescan = { rescanCount += 1 },
-            onContinue = {
-                // Offer a theme only when the logo search has finished and found nothing.
-                val offerTheme = hasAccess && logosLoaded && logos.isEmpty() &&
-                    catalog.themes.isNotEmpty() && !themeSkipped
-                screen = if (offerTheme) Screen.Theme else Screen.Systems
-            },
-        )
-
-        Screen.Theme -> ThemeScreen(
-            themes = catalog.themes,
-            state = ThemeInstaller.state.value,
-            onPick = { option ->
-                ThemeInstaller.install(context, option) {
-                    Prefs.saveTheme(context, option.repo.substringAfter('/'))
-                    rescanCount += 1
-                }
-            },
-            onContinue = {
-                themeSkipped = true
-                screen = Screen.Systems
-            },
+            onContinue = { screen = Screen.Systems },
         )
 
         Screen.Systems -> SystemsScreen(
             catalog = catalog,
             scan = volume?.card,
             selected = chosen,
-            logos = logos,
-            logoNote = logoNote,
-            onGetLogos = if (hasAccess && logosLoaded && logos.isEmpty() && catalog.themes.isNotEmpty()) {
-                { screen = Screen.Theme }
-            } else {
-                null
-            },
+            photos = photos,
             onToggle = { toggle(it) },
             onDetails = { screen = Screen.Detail(it, fromReview = false) },
             onContinue = {

@@ -3,12 +3,6 @@ name: Console photos
 # Looks up console photos on Wikimedia Commons and keeps only public-domain ones.
 # The result goes to its own branch to review; nothing is added to the app by this workflow.
 on:
-  push:
-    paths:
-      - tools/console_candidates.json
-      - tools/console_survey.json
-      - tools/console_photos.py
-      - .github/workflows/console-photos.yml
   workflow_dispatch:
 
 permissions:
@@ -20,7 +14,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: python3 tools/console_photos.py tools/console_candidates.json "$RUNNER_TEMP/out"
-      - run: python3 tools/console_photos.py survey tools/console_survey.json "$RUNNER_TEMP/out"
       - name: Put the photos on their own branch
         run: |
           cd "$RUNNER_TEMP/out"

@@ -40,6 +40,20 @@ class CatalogTest {
     }
 
     @Test
+    fun everySystemHasItsConsolePicture() {
+        val folder = File("src/main/assets/consoles")
+        val credits = File(folder, "CREDITS.txt").readText()
+        for (system in catalog.systems) {
+            assertTrue(system.id, File(folder, "${system.id}.jpg").length() > 1000)
+            // Each picture names where it came from and its licence.
+            assertTrue(system.id, credits.contains("${system.id}.jpg\n"))
+        }
+        val licences = credits.split("\n").filter { it.startsWith("  by ") }
+        assertEquals(catalog.systems.size, licences.size)
+        assertTrue(licences.all { it.endsWith("Public domain") || it.endsWith("CC0") })
+    }
+
+    @Test
     fun everySourceIsUsable() {
         val emulators = catalog.systems.flatMap { listOf(it.emulator) + it.alternates }
         for (emulator in emulators) {

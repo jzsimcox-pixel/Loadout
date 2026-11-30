@@ -1,29 +1,170 @@
 {
-  "nes": {"files": ["NES-Console-Set.jpg"], "search": "NES Console Set"},
-  "snes": {"files": ["SNES-Mod1-Console-Set.jpg"], "search": "SNES Console Set"},
-  "genesis": {"files": ["Sega-Genesis-Mod1-Set.jpg", "Sega-Genesis-Mk2-6button.jpg"], "search": "Sega Genesis Set"},
-  "mastersystem": {"files": ["Sega-Master-System-Set.jpg", "Master-System-Console-Set.jpg"], "search": "Sega Master System Set"},
-  "gamegear": {"files": ["Game-Gear-Handheld.jpg", "Sega-Game-Gear-WB.png"], "search": "Sega Game Gear"},
-  "segacd": {"files": ["Sega-CD-Model1-Set.jpg", "Sega-CD-Model2-Set.jpg"], "search": "Sega CD Model Set"},
-  "gb": {"files": ["Game-Boy-FL.jpg", "Game-Boy-Original.jpg"], "search": "Game Boy FL"},
-  "gbc": {"files": ["Game-Boy-Color-Purple.jpg", "Nintendo-Game-Boy-Color-FL.jpg"], "search": "Game Boy Color"},
-  "gba": {"files": ["Nintendo-Game-Boy-Advance-Purple-FL.jpg", "Game-Boy-Advance-Purple-FL.jpg"], "search": "Game Boy Advance FL"},
-  "tg16": {"files": ["TurboGrafx16-Console-Set.jpg", "PC-Engine-Console-Set.jpg"], "search": "TurboGrafx Console Set"},
-  "neogeo": {"files": ["Neo-Geo-AES-Console-Set.jpg"], "search": "Neo Geo AES Console Set"},
-  "psx": {"files": ["PSX-Console-wController.jpg", "PSone-Console-Set-NoLCD.jpg"], "search": "PlayStation Console wController"},
-  "n64": {"files": ["N64-Console-Set.jpg", "Nintendo-64-wController-L.jpg"], "search": "Nintendo 64 Console Set"},
-  "nds": {"files": ["Nintendo-DS-Lite-Black-Open.jpg", "Nintendo-DS-Fat-Blue.jpg"], "search": "Nintendo DS Lite Open"},
-  "n3ds": {"files": ["Nintendo-3DS-AquaOpen.jpg", "Nintendo-3DS-AquaOpen.png"], "search": "Nintendo 3DS AquaOpen"},
-  "gc": {"files": ["GameCube-Set.jpg", "GameCube-Console-Set.png"], "search": "GameCube Console Set"},
-  "wii": {"files": ["Wii-console.jpg", "Wii-Console.png"], "search": "Wii console Wiimote"},
-  "psp": {"files": ["Psp-1000.jpg", "PSP-1000.jpg", "Sony-PSP-1000-Body.png"], "search": "Sony PSP 1000"},
-  "ps2": {"files": ["PS2-Versions.jpg", "PS2-Fat-Console-Set.jpg", "Sony-PlayStation-2-30001-wController-L.jpg"], "search": "PlayStation 2 Console Set"},
-  "switch": {"files": ["Nintendo-Switch-Console-Docked-wJoyConRB.jpg", "Nintendo-Switch-wJoyCons-BlRd-Standing-FL.jpg"], "search": "Nintendo Switch Console JoyCon"},
-  "dreamcast": {"files": ["Dreamcast-Console-Set.jpg", "Dreamcast-Console-Set.png"], "search": "Dreamcast Console Set"},
-  "saturn": {"files": ["Sega-Saturn-Console-Set-Mk1.jpg", "Sega-Saturn-Console-Set-Mk1.png"], "search": "Sega Saturn Console Set"},
-  "xbox": {"files": ["Xbox-Console-wDuke-L.jpg", "Xbox-console.jpg"], "search": "Xbox Console Duke"},
-  "psvita": {"files": ["PlayStation-Vita-1101-FL.jpg", "PlayStation-Vita-1101-FL.png"], "search": "PlayStation Vita 1101 FL"},
-  "ps3": {"files": ["PS3-Consoles-Set.jpg", "Sony-PlayStation-3-CECHA01-wController-L.jpg", "PS3-slim-console.png"], "search": "PlayStation 3 Console wController"},
-  "xbox360": {"files": ["Xbox-360S-Console-Set.jpg", "Xbox-360-Pro-wController.jpg"], "search": "Xbox 360 Console Set"},
-  "wiiu": {"files": ["Wii-U-Console-Set.jpg", "Wii-U-Console-and-Gamepad.png"], "search": "Wii U Console Gamepad"}
+  "nes": {
+    "files": [
+      "NES-Console-Set.jpg"
+    ],
+    "search": ""
+  },
+  "snes": {
+    "files": [
+      "SNES-Mod1-Console-Set.jpg"
+    ],
+    "search": ""
+  },
+  "genesis": {
+    "files": [
+      "Sega-Genesis-Mod1-Set.jpg"
+    ],
+    "search": ""
+  },
+  "mastersystem": {
+    "files": [
+      "Sega-Master-System-Set.jpg"
+    ],
+    "search": ""
+  },
+  "gamegear": {
+    "files": [
+      "Game-Gear-Handheld.jpg"
+    ],
+    "search": ""
+  },
+  "segacd": {
+    "files": [
+      "Sega-CD-Model1-Set.jpg"
+    ],
+    "search": ""
+  },
+  "gb": {
+    "files": [
+      "Game-Boy-FL.jpg"
+    ],
+    "search": ""
+  },
+  "gbc": {
+    "files": [
+      "Game-Boy-Color-Purple.jpg"
+    ],
+    "search": ""
+  },
+  "gba": {
+    "files": [
+      "Nintendo-Game-Boy-Advance-Purple-FL.jpg"
+    ],
+    "search": ""
+  },
+  "tg16": {
+    "files": [
+      "TurboGrafx16-Console-Set.jpg"
+    ],
+    "search": ""
+  },
+  "arcade": {
+    "files": [
+      "Arcade_cabinet.png"
+    ],
+    "search": ""
+  },
+  "neogeo": {
+    "files": [
+      "Neo-Geo-AES-FL.jpg"
+    ],
+    "search": ""
+  },
+  "psx": {
+    "files": [
+      "PSX-Console-wController.jpg"
+    ],
+    "search": ""
+  },
+  "n64": {
+    "files": [
+      "N64-Console-Set.jpg"
+    ],
+    "search": ""
+  },
+  "nds": {
+    "files": [
+      "Nintendo-DS-Fat-Blue.jpg"
+    ],
+    "search": ""
+  },
+  "n3ds": {
+    "files": [
+      "Nintendo-3DS-AquaOpen.jpg"
+    ],
+    "search": ""
+  },
+  "gc": {
+    "files": [
+      "GameCube-Set.jpg"
+    ],
+    "search": ""
+  },
+  "wii": {
+    "files": [
+      "Wii-console.jpg"
+    ],
+    "search": ""
+  },
+  "psp": {
+    "files": [
+      "Psp-1000.jpg"
+    ],
+    "search": ""
+  },
+  "ps2": {
+    "files": [
+      "PS2-Versions.jpg"
+    ],
+    "search": ""
+  },
+  "switch": {
+    "files": [
+      "Nintendo-Switch-Console-Docked-wJoyConRB.jpg"
+    ],
+    "search": ""
+  },
+  "dreamcast": {
+    "files": [
+      "Sega-Dreamcast-Console-FL.jpg"
+    ],
+    "search": ""
+  },
+  "saturn": {
+    "files": [
+      "Sega-Saturn-Console-Set-Mk1.jpg"
+    ],
+    "search": ""
+  },
+  "xbox": {
+    "files": [
+      "Xbox-Console-wDuke-L.jpg"
+    ],
+    "search": ""
+  },
+  "psvita": {
+    "files": [
+      "PlayStation-Vita-1101-FL.jpg"
+    ],
+    "search": ""
+  },
+  "ps3": {
+    "files": [
+      "PS3-Consoles-Set.jpg"
+    ],
+    "search": ""
+  },
+  "xbox360": {
+    "files": [
+      "Xbox-360S-Console-Set.jpg"
+    ],
+    "search": ""
+  },
+  "wiiu": {
+    "files": [
+      "Nintendo-Wii-U-Console-FL.jpg"
+    ],
+    "search": ""
+  }
 }

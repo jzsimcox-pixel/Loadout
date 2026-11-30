@@ -38,6 +38,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -51,7 +52,6 @@ import androidx.compose.ui.unit.sp
 import app.loadout.data.Catalog
 import app.loadout.data.Emulator
 import app.loadout.data.SystemRecipe
-import app.loadout.data.ThemeOption
 import app.loadout.debug.LinkChecks
 import app.loadout.debug.LinkStep
 import app.loadout.debug.LinkSteps
@@ -65,7 +65,6 @@ import app.loadout.install.DriversView
 import app.loadout.install.EsdeView
 import app.loadout.install.InstallState
 import app.loadout.install.SettingsView
-import app.loadout.install.ThemeState
 import app.loadout.install.UpdateRow
 import app.loadout.install.UpdateStatus
 import app.loadout.install.UpdatesView
@@ -241,9 +240,7 @@ fun SystemsScreen(
     catalog: Catalog,
     scan: CardScan?,
     selected: Set<String>,
-    logos: Map<String, ImageBitmap>,
-    logoNote: String,
-    onGetLogos: (() -> Unit)?,
+    photos: Map<String, ImageBitmap>,
     onToggle: (String) -> Unit,
     onDetails: (String) -> Unit,
     onContinue: () -> Unit,
@@ -277,9 +274,7 @@ fun SystemsScreen(
                     size = 13.sp,
                     color = Palette.Muted,
                 )
-                if (logoNote.isNotBlank()) {
-                    Label(logoNote, size = 11.sp, color = Palette.Muted, maxLines = 1)
-                }
+                Label("Console pictures are public domain, from Wikimedia Commons.", size = 11.sp, color = Palette.Muted, maxLines = 1)
             }
             Label("${selected.size} selected", size = 14.sp, weight = FontWeight.SemiBold)
         }
@@ -294,7 +289,7 @@ fun SystemsScreen(
             itemsIndexed(ordered, key = { _, item -> item.id }) { index, recipe ->
                 SystemTile(
                     recipe = recipe,
-                    logo = logos[recipe.id],
+                    photo = photos[recipe.id],
                     games = scan?.gamesFor(recipe.id) ?: 0,
                     on = recipe.id in selected,
                     onToggle = { onToggle(recipe.id) },
@@ -308,9 +303,6 @@ fun SystemsScreen(
             KeyHint("X", "Details (or hold)")
             KeyHint("B", "Back")
             Spacer(Modifier.weight(1f))
-            if (onGetLogos != null) {
-                ActionButton(text = "Get logos", onClick = onGetLogos)
-            }
             ActionButton(text = "Continue", onClick = onContinue, primary = true)
         }
     }
@@ -320,7 +312,7 @@ fun SystemsScreen(
 @Composable
 private fun SystemTile(
     recipe: SystemRecipe,
-    logo: ImageBitmap?,
+    photo: ImageBitmap?,
     games: Int,
     on: Boolean,
     onToggle: () -> Unit,
@@ -356,46 +348,44 @@ private fun SystemTile(
             .background(if (on) Palette.SurfaceOn else Palette.Surface)
             .border(if (focused) 3.dp else 2.dp, borderColor, shape)
             .combinedClickable(onClick = onToggle, onLongClick = onDetails)
-            .padding(horizontal = 9.dp, vertical = 7.dp),
-        verticalArrangement = Arrangement.SpaceBetween,
+            .padding(6.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.Top,
+        // Most consoles are black, so each picture sits on a white panel to stay readable.
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .clip(RoundedCornerShape(8.dp))
+                .background(if (photo != null) Color.White else Palette.IconBg),
+            contentAlignment = Alignment.Center,
         ) {
-            if (logo != null) {
+            if (photo != null) {
                 Image(
-                    bitmap = logo,
-                    contentDescription = recipe.name,
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(56.dp)
-                        .clip(RoundedCornerShape(6.dp)),
+                    bitmap = photo,
+                    contentDescription = null,
+                    modifier = Modifier.fillMaxSize(),
                     contentScale = ContentScale.Fit,
-                    alignment = Alignment.CenterStart,
                 )
             } else {
-                Box(
-                    modifier = Modifier
-                        .size(30.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(Palette.IconBg),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    SystemIcon(recipe.kind, size = 20.dp)
-                }
+                SystemIcon(recipe.kind, size = 22.dp)
             }
             if (on) {
-                Spacer(Modifier.width(6.dp))
-                CheckMark()
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(4.dp)
+                        .size(18.dp)
+                        .clip(RoundedCornerShape(9.dp))
+                        .background(Palette.Accent),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    CheckMark(color = Palette.OnAccent, size = 13.dp)
+                }
             }
         }
-        Column {
-            if (logo == null) {
-                Label(recipe.code, size = 15.sp, weight = FontWeight.Bold, maxLines = 1)
-            }
-            Label(recipe.name, size = 11.sp, weight = FontWeight.Medium, maxLines = 1)
+        Column(modifier = Modifier.padding(horizontal = 2.dp)) {
+            Label(recipe.name, size = 11.sp, weight = FontWeight.SemiBold, maxLines = 1)
             Label(note, size = 10.sp, color = Palette.Muted, maxLines = 1)
         }
     }
@@ -828,76 +818,6 @@ private fun SetupRow(name: String, value: String, onClick: () -> Unit, modifier:
         Label(name, size = 13.sp, color = Palette.Muted, maxLines = 1)
         Spacer(Modifier.width(16.dp))
         Label(value, size = 14.sp, weight = FontWeight.SemiBold, maxLines = 1)
-    }
-}
-
-// ---------------------------------------------------------------- Theme
-
-@Composable
-fun ThemeScreen(
-    themes: List<ThemeOption>,
-    state: ThemeState,
-    onPick: (ThemeOption) -> Unit,
-    onContinue: () -> Unit,
-) {
-    val firstFocus = remember { FocusRequester() }
-    LaunchedEffect(state.working, state is ThemeState.Done) { requestFocusSafely(firstFocus) }
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Palette.Bg)
-            .padding(ScreenPadding),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        TopBar("Choose an ES-DE theme", "Optional")
-        Label(
-            text = when (state) {
-                ThemeState.Idle ->
-                    "Loadout downloads the theme into ES-DE's themes folder and uses its system logos. ES-DE can use it too."
-                is ThemeState.Downloading ->
-                    "Downloading… ${state.megabytes} MB so far. Large themes take a few minutes."
-                ThemeState.Unpacking -> "Unpacking the theme…"
-                is ThemeState.Done -> "${state.name} is installed."
-                is ThemeState.Failed -> "That did not work: ${state.message}"
-            },
-            size = 13.sp,
-            color = if (state is ThemeState.Failed) Palette.Warn else Palette.Muted,
-        )
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f)
-                .clip(RoundedCornerShape(14.dp))
-                .background(Palette.Surface)
-                .border(1.dp, Palette.Border, RoundedCornerShape(14.dp))
-                .padding(horizontal = 8.dp, vertical = 4.dp)
-                .verticalScroll(rememberScrollState()),
-        ) {
-            if (!state.working && state !is ThemeState.Done) {
-                themes.forEachIndexed { index, option ->
-                    SetupRow(
-                        name = option.name,
-                        value = if (option.sizeMb > 0) "about ${option.sizeMb} MB" else "size unknown",
-                        onClick = { onPick(option) },
-                        modifier = if (index == 0) Modifier.focusRequester(firstFocus) else Modifier,
-                    )
-                }
-            }
-        }
-        BottomBar {
-            if (!state.working && state !is ThemeState.Done) KeyHint("A", "Download")
-            KeyHint("B", "Back")
-            Spacer(Modifier.weight(1f))
-            if (!state.working) {
-                ActionButton(
-                    text = if (state is ThemeState.Done) "Continue" else "Skip",
-                    onClick = onContinue,
-                    primary = state is ThemeState.Done,
-                    modifier = if (state is ThemeState.Done) Modifier.focusRequester(firstFocus) else Modifier,
-                )
-            }
-        }
     }
 }
 

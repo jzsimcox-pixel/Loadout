@@ -57,6 +57,44 @@ def search(words):
     return [hit["title"].removeprefix("File:") for hit in data.get("query", {}).get("search", [])]
 
 
+def search_any(words, limit=25):
+    """File titles matching the words, from any photographer."""
+    data = call({"action": "query", "list": "search", "srnamespace": "6", "srlimit": str(limit), "srsearch": words})
+    return [hit["title"].removeprefix("File:") for hit in data.get("query", {}).get("search", [])]
+
+
+def survey(source, out):
+    """For systems with no photo yet: every free photo a wider search turns up, to pick from by eye."""
+    out = Path(out)
+    out.mkdir(parents=True, exist_ok=True)
+    report = {}
+    for system, queries in json.loads(Path(source).read_text()).items():
+        titles = []
+        for words in queries:
+            for title in search_any(words):
+                if title not in titles and title.lower().endswith((".jpg", ".jpeg", ".png")):
+                    titles.append(title)
+            time.sleep(1)
+        found = describe(titles)
+        free = [v for v in found.values() if is_free(v["licence"]) and v["thumb"] and (v["width"] or 0) >= 800]
+        kept = []
+        for number, match in enumerate(free[:12], start=1):
+            ending = ".png" if match["thumb"].lower().endswith(".png") else ".jpg"
+            name = f"survey-{system}-{number:02d}{ending}"
+            request = urllib.request.Request(match["thumb"], headers={"User-Agent": AGENT})
+            try:
+                with urllib.request.urlopen(request, timeout=60) as response:
+                    (out / name).write_bytes(response.read())
+                kept.append({**match, "saved": name})
+            except Exception as error:  # one bad download should not end the survey
+                print("skipped", match["title"], error)
+            time.sleep(0.5)
+        report[system] = {"looked_at": len(found), "free": kept,
+                          "other_licences": sorted({v["licence"] for v in found.values() if not is_free(v["licence"])})}
+        print(system, "->", len(found), "looked at,", len(kept), "free")
+    (out / "survey.json").write_text(json.dumps(report, indent=1))
+
+
 def is_free(licence):
     return any(word in licence.lower() for word in FREE)
 
@@ -85,4 +123,7 @@ def main(source, out):
 
 
 if __name__ == "__main__":
-    main(*sys.argv[1:3])
+    if sys.argv[1] == "survey":
+        survey(*sys.argv[2:4])
+    else:
+        main(*sys.argv[1:3])

@@ -6,6 +6,7 @@ on:
   push:
     paths:
       - tools/console_candidates.json
+      - tools/console_survey.json
       - tools/console_photos.py
       - .github/workflows/console-photos.yml
   workflow_dispatch:
@@ -19,6 +20,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: python3 tools/console_photos.py tools/console_candidates.json "$RUNNER_TEMP/out"
+      - run: python3 tools/console_photos.py survey tools/console_survey.json "$RUNNER_TEMP/out"
       - name: Put the photos on their own branch
         run: |
           cd "$RUNNER_TEMP/out"

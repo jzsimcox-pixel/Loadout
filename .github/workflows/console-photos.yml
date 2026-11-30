@@ -1,0 +1,25 @@
+name: Console photos
+
+# Looks up console photos on Wikimedia Commons and keeps only public-domain ones.
+# The result is an artifact to review; nothing is added to the app by this workflow.
+on:
+  push:
+    paths:
+      - tools/console_candidates.json
+      - tools/console_photos.py
+      - .github/workflows/console-photos.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tools/console_photos.py tools/console_candidates.json out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: console-photos
+          path: out

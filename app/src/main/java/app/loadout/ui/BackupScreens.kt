@@ -294,15 +294,15 @@ fun BackupScreen(
         }
         BottomBar {
             if (tab == 0) {
-                KeyHint("A", "Tick or untick")
-                KeyHint("X", "Pick emulators (or hold)")
+                KeyHint("A", "Tick")
+                KeyHint("X", "Emulators")
             } else {
                 KeyHint("A", "Open")
             }
             KeyHint("B", "Back")
             Spacer(Modifier.weight(1f))
             if (working == null) {
-                if (needsLink) ActionButton(text = "Set up wireless debugging", onClick = onSetUpLink, primary = files == 0)
+                if (needsLink) ActionButton(text = "Wireless debugging", onClick = onSetUpLink, primary = files == 0)
                 if (tab == 0 && files > 0) ActionButton(text = "Back up ${sizeText(bytes)}", onClick = onBackUp, primary = true)
                 ActionButton(
                     text = "Back",
@@ -433,11 +433,11 @@ fun RestoreScreen(
             }
         }
         BottomBar {
-            KeyHint("A", "Include or skip")
+            KeyHint("A", "Toggle")
             KeyHint("B", "Back")
             Spacer(Modifier.weight(1f))
             if (working == null) {
-                if (needsLink) ActionButton(text = "Set up wireless debugging", onClick = onSetUpLink, primary = count == 0)
+                if (needsLink) ActionButton(text = "Wireless debugging", onClick = onSetUpLink, primary = count == 0)
                 if (count > 0) ActionButton(text = "Restore ${plural(count, "file", "files")}", onClick = { onApply(toApply) }, primary = true)
                 ActionButton(
                     text = "Back",

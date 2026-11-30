@@ -109,7 +109,7 @@ internal fun BottomBar(content: @Composable RowScope.() -> Unit) {
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(top = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(20.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             content()
@@ -148,70 +148,53 @@ fun DetectScreen(
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         TopBar("Device", "")
-        Row(
+        Label(
+            text = if (hasAccess) {
+                "Loadout read the device and the card. Check the details, then pick your systems."
+            } else {
+                "Loadout needs permission to read the card. It only looks. Nothing is moved or deleted."
+            },
+            size = 13.sp,
+            color = Palette.Muted,
+        )
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .weight(1f),
-            horizontalArrangement = Arrangement.spacedBy(28.dp),
+                .weight(1f)
+                .clip(RoundedCornerShape(14.dp))
+                .background(Palette.Surface)
+                .border(1.dp, Palette.Border, RoundedCornerShape(14.dp))
+                .padding(horizontal = 20.dp, vertical = 6.dp)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.Center,
         ) {
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
-            ) {
-                Label("Found your handheld", size = 30.sp, weight = FontWeight.Bold)
-                Label(
-                    text = if (hasAccess) {
-                        "Loadout read the device and the card. Check the details, then pick your systems."
-                    } else {
-                        "Loadout needs permission to read the card. It only looks. Nothing is moved or deleted."
-                    },
-                    size = 15.sp,
-                    color = Palette.Muted,
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    if (hasAccess) {
-                        ActionButton(
-                            text = "Looks right, continue",
-                            onClick = onContinue,
-                            primary = true,
-                            modifier = Modifier.focusRequester(primaryFocus),
-                        )
-                        ActionButton(text = "Rescan card", onClick = onRescan)
-                    } else {
-                        ActionButton(
-                            text = "Allow file access",
-                            onClick = onGrantAccess,
-                            primary = true,
-                            modifier = Modifier.focusRequester(primaryFocus),
-                        )
-                        ActionButton(text = "Skip scan", onClick = onContinue)
-                    }
-                }
-            }
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(Palette.Surface)
-                    .border(1.dp, Palette.Border, RoundedCornerShape(14.dp))
-                    .padding(horizontal = 20.dp, vertical = 6.dp)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.Center,
-            ) {
-                InfoRow("Device", device.displayName)
-                InfoRow("Screens", if (device.dualScreen) "Dual screen" else "Single screen")
-                InfoRow("Chipset", device.chipset)
-                InfoRow("Storage", storageSummary(volume, hasAccess, scanning))
-                InfoRow("Games found", gamesSummary(volume, hasAccess, scanning), divider = false)
-            }
+            InfoRow("Device", device.displayName)
+            InfoRow("Screens", if (device.dualScreen) "Dual screen" else "Single screen")
+            InfoRow("Chipset", device.chipset)
+            InfoRow("Storage", storageSummary(volume, hasAccess, scanning))
+            InfoRow("Games found", gamesSummary(volume, hasAccess, scanning), divider = false)
         }
         BottomBar {
             KeyHint("A", "Select")
             KeyHint("B", "Back")
+            Spacer(Modifier.weight(1f))
+            if (hasAccess) {
+                ActionButton(text = "Rescan card", onClick = onRescan)
+                ActionButton(
+                    text = "Continue",
+                    onClick = onContinue,
+                    primary = true,
+                    modifier = Modifier.focusRequester(primaryFocus),
+                )
+            } else {
+                ActionButton(text = "Skip scan", onClick = onContinue)
+                ActionButton(
+                    text = "Allow file access",
+                    onClick = onGrantAccess,
+                    primary = true,
+                    modifier = Modifier.focusRequester(primaryFocus),
+                )
+            }
         }
     }
 }
@@ -279,7 +262,7 @@ fun SystemsScreen(
             Label("${selected.size} selected", size = 14.sp, weight = FontWeight.SemiBold)
         }
         LazyVerticalGrid(
-            columns = GridCells.Fixed(6),
+            columns = GridCells.Fixed(5),
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f),
@@ -300,7 +283,7 @@ fun SystemsScreen(
         }
         BottomBar {
             KeyHint("A", "Toggle")
-            KeyHint("X", "Details (or hold)")
+            KeyHint("X", "Details")
             KeyHint("B", "Back")
             Spacer(Modifier.weight(1f))
             ActionButton(text = "Continue", onClick = onContinue, primary = true)
@@ -443,7 +426,7 @@ fun DetailScreen(
         ) {
             Column(
                 modifier = Modifier
-                    .width(230.dp)
+                    .width(200.dp)
                     .fillMaxHeight()
                     .clip(RoundedCornerShape(14.dp))
                     .background(Palette.Surface)
@@ -802,20 +785,18 @@ fun ReviewScreen(
 internal fun SetupRow(name: String, value: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     var focused by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(8.dp)
-    Row(
+    Column(
         modifier = modifier
             .fillMaxWidth()
             .onFocusChanged { focused = it.isFocused }
             .clip(shape)
-            .border(2.dp, if (focused) Palette.Text else Palette.Surface, shape)
+            .border(2.dp, if (focused) Palette.Text else Color.Transparent, shape)
             .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 10.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        Label(name, size = 13.sp, color = Palette.Muted, maxLines = 1)
-        Spacer(Modifier.width(16.dp))
-        Label(value, size = 14.sp, weight = FontWeight.SemiBold, maxLines = 1)
+        Label(name, size = 14.sp, weight = FontWeight.SemiBold, maxLines = 1)
+        if (value.isNotEmpty()) Label(value, size = 12.sp, color = Palette.Muted, maxLines = 2)
     }
 }
 
@@ -895,7 +876,7 @@ fun EsdeScreen(
             }
         }
         BottomBar {
-            KeyHint("A", "Include or skip")
+            KeyHint("A", "Toggle")
             KeyHint("B", "Back")
             Spacer(Modifier.weight(1f))
             val offer = (view as? EsdeView.Ready)?.themeOffer
@@ -1047,11 +1028,11 @@ fun SettingsScreen(
             }
         }
         BottomBar {
-            KeyHint("A", "Include or skip")
+            KeyHint("A", "Toggle")
             KeyHint("B", "Back")
             Spacer(Modifier.weight(1f))
             if (needsLink) {
-                ActionButton(text = "Set up wireless debugging", onClick = onSetUpLink, primary = toApply.isEmpty())
+                ActionButton(text = "Wireless debugging", onClick = onSetUpLink, primary = toApply.isEmpty())
             }
             if (toApply.isNotEmpty()) {
                 ActionButton(
@@ -1110,7 +1091,7 @@ fun ToolsScreen(tools: List<Triple<String, String, () -> Unit>>, message: String
             }
         }
         BottomBar {
-            KeyHint("A", "Switch or run")
+            KeyHint("A", "Select")
             KeyHint("B", "Back")
             Spacer(Modifier.weight(1f))
             ActionButton(text = "Back", onClick = onBack)
@@ -1444,7 +1425,7 @@ fun BiosScreen(
             }
         }
         BottomBar {
-            KeyHint("A", "Include or skip")
+            KeyHint("A", "Toggle")
             KeyHint("B", "Back")
             Spacer(Modifier.weight(1f))
             if (toApply.isNotEmpty()) {

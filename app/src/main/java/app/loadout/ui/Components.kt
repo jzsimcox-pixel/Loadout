@@ -81,7 +81,7 @@ fun ActionButton(
             .background(if (primary) Palette.Accent else Color.Transparent)
             .border(if (focused) 3.dp else 1.dp, borderColor, shape)
             .clickable(onClick = onClick)
-            .padding(horizontal = 22.dp, vertical = 12.dp),
+            .padding(horizontal = 18.dp, vertical = 12.dp),
         contentAlignment = Alignment.Center,
     ) {
         Label(

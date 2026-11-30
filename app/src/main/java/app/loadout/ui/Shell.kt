@@ -178,7 +178,7 @@ private fun NavItem(section: Section, selected: Boolean, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(40.dp)
+            .height(36.dp)
             .onFocusChanged { focused = it.isFocused }
             .clip(shape)
             .background(if (selected) Palette.Accent else Color.Transparent)
@@ -206,19 +206,19 @@ fun Shell(device: String, current: Section, onOpen: (Section) -> Unit, content: 
     ) {
         Column(
             modifier = Modifier
-                .width(196.dp)
+                .width(184.dp)
                 .fillMaxHeight()
                 .background(Palette.Side)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 12.dp, vertical = 14.dp),
+                .padding(horizontal = 10.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             Row(
-                modifier = Modifier.padding(start = 6.dp, end = 6.dp, bottom = 12.dp),
+                modifier = Modifier.padding(start = 6.dp, end = 6.dp, bottom = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Logo()
+                Logo(34.dp)
                 Column {
                     Label("Loadout", size = 16.sp, weight = FontWeight.Bold, maxLines = 1)
                     Label(device, size = 11.sp, color = Palette.Muted, maxLines = 1)

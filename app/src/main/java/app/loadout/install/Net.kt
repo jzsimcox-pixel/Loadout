@@ -6,9 +6,14 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 object Net {
+    /** Some project sites turn away anything that does not look like a browser. */
+    private const val BROWSER = "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36"
+
+    private fun isGitHub(url: String): Boolean = URL(url).host.let { it == "github.com" || it.endsWith(".github.com") }
+
     private fun open(url: String): HttpURLConnection {
         val connection = URL(url).openConnection() as HttpURLConnection
-        connection.setRequestProperty("User-Agent", "Loadout")
+        connection.setRequestProperty("User-Agent", if (isGitHub(url)) "Loadout" else BROWSER)
         connection.connectTimeout = 15_000
         connection.readTimeout = 30_000
         connection.instanceFollowRedirects = true
@@ -18,14 +23,20 @@ object Net {
     private fun check(connection: HttpURLConnection) {
         val code = connection.responseCode
         if (code in 200..299) return
-        throw IOException(
-            when (code) {
-                403, 429 -> "GitHub is limiting requests right now. Try again in a while."
-                404 -> "The download was not found."
-                451 -> "GitHub has blocked this project's downloads (error 451), so Loadout can't fetch it from there."
-                else -> "The server answered with error $code."
-            },
-        )
+        throw IOException(refusal(connection.url.toString(), code))
+    }
+
+    /** Says what went wrong in words, naming the site that answered. */
+    fun refusal(url: String, code: Int): String {
+        val host = URL(url).host.removePrefix("www.")
+        return when {
+            isGitHub(url) && (code == 403 || code == 429) -> "GitHub is limiting requests right now. Try again in a while."
+            isGitHub(url) && code == 451 ->
+                "GitHub has blocked this project's downloads (error 451), so Loadout can't fetch it from there."
+            code == 403 || code == 429 -> "$host turned the request away (error $code). Try again in a while."
+            code == 404 -> "The download was not found on $host."
+            else -> "$host answered with error $code."
+        }
     }
 
     fun getText(url: String, accept: String = "application/vnd.github+json"): String {

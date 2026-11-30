@@ -5,6 +5,7 @@ import app.loadout.data.Templates
 import app.loadout.install.DriverFit
 import app.loadout.install.DriverGuide
 import app.loadout.install.GitHubReleases
+import app.loadout.install.Net
 import app.loadout.install.UpdateStatus
 import app.loadout.install.Updates
 import app.loadout.storage.Keeper
@@ -67,6 +68,16 @@ class ToolsTest {
 
         val fixed = Source("direct", url = "https://x.org/", apk = "https://x.org/app.apk")
         assertEquals("\"abc\"", Updates.latest(fixed, { _, _ -> throw AssertionError("page read") }, { "\"abc\"" }))
+    }
+
+    @Test
+    fun aRefusalNamesTheSiteThatRefused() {
+        assertTrue(Net.refusal("https://api.github.com/repos/a/b/releases/latest", 403).startsWith("GitHub is limiting"))
+        assertEquals(
+            "dolphin-emu.org turned the request away (error 403). Try again in a while.",
+            Net.refusal("https://dolphin-emu.org/download/", 403),
+        )
+        assertEquals("The download was not found on ppsspp.org.", Net.refusal("https://www.ppsspp.org/files/x.apk", 404))
     }
 
     @Test

@@ -1208,7 +1208,7 @@ private fun updateText(row: UpdateRow, state: InstallState?): String {
         state == InstallState.Checking -> "checking…"
         state is InstallState.Downloading -> "downloading ${state.percent}%"
         state == InstallState.WaitingForApproval -> "waiting for your OK in Android's prompt"
-        state == InstallState.NeedsPermission -> "Android needs your OK to install apps · open the system's page"
+        state == InstallState.NeedsPermission -> "waiting for Android's permission to install apps"
         state is InstallState.Failed -> "failed: ${state.message}"
         else -> when (row.status) {
             UpdateStatus.CURRENT -> "$version · up to date"
@@ -1226,9 +1226,11 @@ fun UpdatesScreen(
     view: UpdatesView,
     installStates: Map<String, InstallState>,
     onUpdate: (List<UpdateRow>) -> Unit,
+    onAllowInstalls: () -> Unit,
     onBack: () -> Unit,
 ) {
     val rows = (view as? UpdatesView.Ready)?.rows.orEmpty()
+    val needsPermission = rows.any { installStates[it.emulator.name] == InstallState.NeedsPermission }
     val pending = rows.filter { it.status == UpdateStatus.AVAILABLE || it.status == UpdateStatus.UNCHECKED }
     val known = pending.count { it.status == UpdateStatus.AVAILABLE }
     val busy = rows.any { installStates[it.emulator.name]?.busy == true }
@@ -1244,14 +1246,16 @@ fun UpdatesScreen(
     ) {
         TopBar("Updates", if (view is UpdatesView.Ready) "$known available" else "")
         Label(
-            text = when (view) {
-                UpdatesView.Loading -> "Checking each project for a newer release…"
-                is UpdatesView.Ready ->
+            text = when {
+                view is UpdatesView.Loading -> "Checking each project for a newer release…"
+                needsPermission ->
+                    "Android needs your OK before Loadout can install apps. Press Allow installs, switch Loadout on, then come back and press the update button again."
+                else ->
                     "Android asks before each install, one at a time. An emulator installed before Loadout kept track " +
                         "has to be downloaded once to compare. Press A on a row to update just that one."
             },
             size = 13.sp,
-            color = Palette.Muted,
+            color = if (needsPermission) Palette.Text else Palette.Muted,
         )
         Column(
             modifier = Modifier
@@ -1284,11 +1288,14 @@ fun UpdatesScreen(
             KeyHint("A", "Update one")
             KeyHint("B", "Back")
             Spacer(Modifier.weight(1f))
+            if (needsPermission) {
+                ActionButton(text = "Allow installs", onClick = onAllowInstalls, primary = true)
+            }
             if (pending.isNotEmpty() && !busy) {
                 ActionButton(
                     text = if (known == pending.size) "Update all ${pending.size}" else "Check and update ${pending.size}",
                     onClick = { onUpdate(pending) },
-                    primary = true,
+                    primary = !needsPermission,
                 )
             }
             ActionButton(

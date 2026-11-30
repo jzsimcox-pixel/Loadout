@@ -604,12 +604,20 @@ fun LoadoutApp(catalog: Catalog, resumeCount: Int, crashReport: String?, onCrash
             val emulators = catalog.systems.filter { it.id in chosen }.map { chosenEmulator(it) }
             // Coming back from Android's install prompt counts as a resume, which rechecks.
             LaunchedEffect(updatesReload, resumeCount) {
+                InstallManager.permissionGranted(context, emulators)
                 updatesView = withContext(Dispatchers.IO) { Updates.load(context, emulators) }
             }
             UpdatesScreen(
                 view = updatesView,
                 installStates = InstallManager.states,
                 onUpdate = { rows -> InstallManager.installAll(context, rows.map { it.emulator }) },
+                onAllowInstalls = {
+                    try {
+                        context.startActivity(InstallManager.permissionIntent(context))
+                    } catch (_: ActivityNotFoundException) {
+                        openSettingsPage(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES)
+                    }
+                },
                 onBack = { screen = Screen.Tools },
             )
         }

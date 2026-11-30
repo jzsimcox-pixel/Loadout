@@ -138,6 +138,17 @@ object InstallManager {
 
     fun canInstallApps(context: Context): Boolean = context.packageManager.canRequestPackageInstalls()
 
+    /** Once the user has allowed installs, clears the "needs permission" state left on each emulator. */
+    fun permissionGranted(context: Context, emulators: List<Emulator>) {
+        if (!canInstallApps(context)) return
+        for (emulator in emulators) {
+            if (states[emulator.name] == InstallState.NeedsPermission) {
+                states[emulator.name] = InstallState.Idle
+                refresh(context, emulator)
+            }
+        }
+    }
+
     /** The system page where the user lets Loadout install apps. */
     fun permissionIntent(context: Context): Intent =
         Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}"))

@@ -562,6 +562,15 @@
       },
       "alternates": [
         {
+          "name": "Joey64",
+          "source": {
+            "type": "github",
+            "repo": "JoeysRetroHandhelds/Joey64",
+            "assets": []
+          },
+          "updates": "self"
+        },
+        {
           "name": "Mupen64Plus FZ",
           "appNames": [
             "M64Plus FZ",

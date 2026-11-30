@@ -1202,9 +1202,13 @@ fun ToolsScreen(tools: List<Triple<String, String, () -> Unit>>, message: String
 
 // ---------------------------------------------------------------- Updates
 
-private fun updateText(row: UpdateRow, state: InstallState?): String {
+private fun updateText(row: UpdateRow, state: InstallState?, notice: String?): String {
     val version = "version ${row.version}"
     return when {
+        // A check that ended without an answer says why, so the row never just resets.
+        notice != null && state?.busy != true -> "$version · couldn't update: $notice"
+        state is InstallState.Installed && state.managedBy == "another source" ->
+            "$version · a different edition is installed, so Loadout left it alone"
         state == InstallState.Checking -> "checking…"
         state is InstallState.Downloading -> "downloading ${state.percent}%"
         state == InstallState.WaitingForApproval -> "waiting for your OK in Android's prompt"
@@ -1225,6 +1229,7 @@ private fun updateText(row: UpdateRow, state: InstallState?): String {
 fun UpdatesScreen(
     view: UpdatesView,
     installStates: Map<String, InstallState>,
+    notices: Map<String, String>,
     onUpdate: (List<UpdateRow>) -> Unit,
     onAllowInstalls: () -> Unit,
     onBack: () -> Unit,
@@ -1278,7 +1283,7 @@ fun UpdatesScreen(
             rows.forEachIndexed { index, row ->
                 SetupRow(
                     name = row.name,
-                    value = updateText(row, installStates[row.emulator.name]),
+                    value = updateText(row, installStates[row.emulator.name], notices[row.emulator.name]),
                     onClick = { if (row in pending && !busy) onUpdate(listOf(row)) },
                     modifier = if (index == 0) Modifier.focusRequester(firstFocus) else Modifier,
                 )

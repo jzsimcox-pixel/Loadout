@@ -610,6 +610,7 @@ fun LoadoutApp(catalog: Catalog, resumeCount: Int, crashReport: String?, onCrash
             UpdatesScreen(
                 view = updatesView,
                 installStates = InstallManager.states,
+                notices = InstallManager.notices,
                 onUpdate = { rows -> InstallManager.installAll(context, rows.map { it.emulator }) },
                 onAllowInstalls = {
                     try {

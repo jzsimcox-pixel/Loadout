@@ -193,7 +193,10 @@ object InstallManager {
             return
         }
         val queue = emulators.filter { it.source?.downloadable == true && states[it.name]?.busy != true }
-        queue.forEach { states[it.name] = InstallState.Checking }
+        queue.forEach {
+            notices.remove(it.name)
+            states[it.name] = InstallState.Checking
+        }
         scope.launch {
             for (emulator in queue) {
                 val source = emulator.source ?: continue

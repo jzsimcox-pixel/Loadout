@@ -233,15 +233,21 @@ fun Segmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit, tra
     }
 }
 
-/** A small button that stays on or off, used to pick single emulators out of a group. */
+/**
+ * A small button that stays on or off, used to pick single emulators out of a group.
+ * onFocus is told when the D-pad lands on it, so a screen can show what it would choose.
+ */
 @Composable
-fun Chip(text: String, on: Boolean, onClick: () -> Unit) {
+fun Chip(text: String, on: Boolean, onClick: () -> Unit, onFocus: (() -> Unit)? = null) {
     var focused by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(8.dp)
     Row(
         modifier = Modifier
             .height(36.dp)
-            .onFocusChanged { focused = it.isFocused }
+            .onFocusChanged {
+                focused = it.isFocused
+                if (it.isFocused) onFocus?.invoke()
+            }
             .clip(shape)
             .background(if (on) Palette.SurfaceOn else Color.Transparent)
             .border(if (focused) 2.dp else 1.dp, if (focused) Palette.Text else if (on) Palette.Accent else Palette.BorderStrong, shape)

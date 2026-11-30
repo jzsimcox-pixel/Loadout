@@ -189,7 +189,8 @@ object RetroArchLook {
     fun picture(row: PickRow, rows: List<PickRow> = emptyList()): String? {
         if (row.key == DRIVER) {
             // The style is shown in the colour it has now, when there is a picture of that.
-            val colour = rows.firstOrNull { it.key == "xmb_menu_color_theme" || it.key == "ozone_menu_color_theme" }
+            val colourOf = mapOf("xmb" to "xmb_menu_color_theme", "ozone" to "ozone_menu_color_theme")
+            val colour = rows.firstOrNull { it.key == colourOf[row.value] }
             colour?.let { picture(it) }?.let { return it }
         }
         return when (row.key) {

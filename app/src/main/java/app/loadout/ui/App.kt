@@ -731,7 +731,12 @@ fun LoadoutApp(catalog: Catalog, resumeCount: Int, crashReport: String?, onCrash
                     else -> RetroArchLook.changes(values, raPicks)
                 }
                 val menuSide: @Composable (PickRow) -> Unit = { row ->
-                    MenuSide(RetroArchLook.picture(row, rows)?.let { menuPicture(it) }, "${row.title}: ${row.titleOf(row.value)}")
+                    MenuSide(
+                        picture = RetroArchLook.picture(row, rows)?.let { menuPicture(it) },
+                        title = "${row.title}: ${row.titleOf(row.value)}",
+                        // Each icon set was captured once, so it is not in the menu's own colour.
+                        note = if (row.key == "xmb_theme") "Icon sets are pictured on XMB's blue, whatever colour yours is." else "",
+                    )
                 }
                 PickerScreen(
                     title = if (hotkeys) "RetroArch hotkeys" else "RetroArch menu look",

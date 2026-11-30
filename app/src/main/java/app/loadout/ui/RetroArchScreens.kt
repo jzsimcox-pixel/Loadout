@@ -38,6 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -73,6 +74,8 @@ fun PickerScreen(
 ) {
     // The setting whose values are showing.
     var open by remember(title) { mutableStateOf<String?>(null) }
+    // The value the D-pad is resting on, as its setting and the value: the panel shows it before it is chosen.
+    var resting by remember(title) { mutableStateOf<Pair<String, String>?>(null) }
     val firstFocus = remember { FocusRequester() }
     LaunchedEffect(view, title) { requestFocusSafely(firstFocus) }
 
@@ -117,7 +120,8 @@ fun PickerScreen(
                     name = row.title,
                     value = if (row.changed) "$now · was ${row.titleOf(row.current)}" else now,
                     onClick = { open = if (open == row.key) null else row.key },
-                    modifier = if (index == 0) Modifier.focusRequester(firstFocus) else Modifier,
+                    modifier = (if (index == 0) Modifier.focusRequester(firstFocus) else Modifier)
+                        .onFocusChanged { if (it.isFocused) resting = null },
                     mark = if (row.changed) RowMark.ON else RowMark.NONE,
                 )
                 if (open == row.key) {
@@ -129,7 +133,12 @@ fun PickerScreen(
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         for (choice in row.choices) {
-                            Chip(text = choice.title, on = choice.value == row.value, onClick = { onPick(row.key, choice.value) })
+                            Chip(
+                                text = choice.title,
+                                on = choice.value == row.value,
+                                onClick = { onPick(row.key, choice.value) },
+                                onFocus = { resting = row.key to choice.value },
+                            )
                         }
                     }
                 }
@@ -154,7 +163,9 @@ fun PickerScreen(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                side(shown)
+                // While the D-pad rests on a value of this row, the panel shows that value.
+                val looking = resting?.takeIf { it.first == shown.key }?.second
+                side(if (looking == null) shown else PickRow(shown.key, shown.title, shown.choices, shown.current, looking, shown.note))
             }
         }
         }
@@ -334,9 +345,10 @@ fun menuPicture(name: String): String = "menus/$name.webp"
 
 /** The panel beside the menu's look: RetroArch's own menu with the value that is chosen. */
 @Composable
-fun MenuSide(picture: String?, title: String) {
+fun MenuSide(picture: String?, title: String, note: String = "") {
     val shown = picture != null && BundledPicture(picture, dotForDot = false)
-    Label(title, size = 14.sp, weight = FontWeight.SemiBold, maxLines = 1)
+    Label(title, size = 14.sp, weight = FontWeight.SemiBold, maxLines = 2)
+    if (shown && note.isNotEmpty()) Label(note, size = 12.sp, color = Palette.Muted, maxLines = 2)
     Label(
         if (shown) "RetroArch's own menu, captured on a computer. Yours will have the same look with your own entries." else "No picture for this one.",
         size = 11.sp, color = Palette.Muted, maxLines = 3,

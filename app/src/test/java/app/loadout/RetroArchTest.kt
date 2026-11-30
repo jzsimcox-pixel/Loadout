@@ -34,6 +34,9 @@ class RetroArchTest {
         assertEquals("xmb-colour-4", RetroArchLook.picture(rows.first { it.key == "menu_driver" }, rows))
         val wallpaper = RetroArchLook.rows(mapOf("menu_driver" to "xmb", "xmb_menu_color_theme" to "10"), emptyMap())
         assertEquals("menu-xmb", RetroArchLook.picture(wallpaper.first(), wallpaper))
+        // Looking at another style, before it is chosen, shows that style and not this one's colour.
+        val peek = app.loadout.storage.PickRow("menu_driver", "Menu style", rows.first().choices, "xmb", "ozone")
+        assertEquals("menu-ozone", RetroArchLook.picture(peek, rows))
         val rgui = RetroArchLook.rows(mapOf("menu_driver" to "rgui"), emptyMap())
         assertEquals("menu-rgui", RetroArchLook.picture(rgui.first(), rgui))
         // Custom icons are the user's own files, so there is nothing to show.

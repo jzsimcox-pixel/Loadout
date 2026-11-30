@@ -18,6 +18,8 @@ data class Release(
     @SerialName("tag_name") val tag: String,
     val prerelease: Boolean = false,
     val assets: List<ReleaseAsset> = emptyList(),
+    val name: String? = null,
+    val body: String? = null,
 )
 
 object GitHubReleases {
@@ -32,6 +34,12 @@ object GitHubReleases {
         }
 
     fun parse(text: String): Release = json.decodeFromString(Release.serializer(), text)
+
+    /** Address of a project's newest releases, newest first. */
+    fun listUrl(repo: String, count: Int): String = "https://api.github.com/repos/$repo/releases?per_page=$count"
+
+    fun parseList(text: String): List<Release> =
+        json.decodeFromString(kotlinx.serialization.builtins.ListSerializer(Release.serializer()), text)
 
     /**
      * Chooses which APK to download.

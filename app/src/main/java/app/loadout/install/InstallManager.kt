@@ -14,10 +14,12 @@ import android.os.Looper
 import android.provider.Settings
 import androidx.compose.runtime.mutableStateMapOf
 import app.loadout.data.Emulator
+import app.loadout.data.Source
 import app.loadout.storage.Prefs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.io.File
 
@@ -166,70 +168,109 @@ object InstallManager {
         }
         notices.remove(emulator.name)
         states[emulator.name] = InstallState.Checking
+        scope.launch { run(app, emulator, source) }
+    }
+
+    /**
+     * Checks and updates several emulators one after another, so Android shows one install
+     * prompt at a time. Each waits for its prompt to be answered before the next starts.
+     */
+    fun installAll(context: Context, emulators: List<Emulator>) {
+        val app = context.applicationContext
+        if (!canInstallApps(app)) {
+            emulators.forEach { states[it.name] = InstallState.NeedsPermission }
+            return
+        }
+        val queue = emulators.filter { it.source?.downloadable == true && states[it.name]?.busy != true }
+        queue.forEach { states[it.name] = InstallState.Checking }
         scope.launch {
-            try {
-                abandon(app, emulator.name)
-                val found = findInstalled(app, emulator)
-                if (found != null && found.fromPlayStore) {
-                    // The Play Store owns this copy. Installing another build would create a duplicate.
-                    set(emulator.name, installedState(found, emulator))
-                    return@launch
-                }
-
-                val (fileName, address) = if (source.type == "direct") {
-                    val found = DirectSource.resolve(source) { Net.getText(it, "text/html,*/*") }
-                    DirectSource.fileName(found) to found
-                } else {
-                    val release = GitHubReleases.parse(Net.getText(GitHubReleases.latestUrl(source)))
-                    val asset = GitHubReleases.pickAsset(release.assets, source.assets, Build.VERSION.SDK_INT)
-                        ?: throw IllegalStateException("The latest release has no download that fits this device.")
-                    asset.name to asset.url
-                }
-
-                set(emulator.name, InstallState.Downloading(0))
-                val file = File(File(app.cacheDir, "downloads"), fileName)
-                Net.download(address, file) { percent ->
-                    set(emulator.name, InstallState.Downloading(percent))
-                }
-
-                val archive = app.packageManager.getPackageArchiveInfo(file.absolutePath, 0)
-                    ?: throw IllegalStateException("The downloaded file is not a valid app.")
-                val packageId = archive.packageName
-
-                if (found != null && found.packageId != packageId) {
-                    // Same emulator, different edition. Leave the installed one alone.
-                    file.delete()
-                    set(emulator.name, InstallState.Installed(found.version, "another source"))
-                    return@launch
-                }
-                Prefs.savePackageId(app, emulator.name, packageId)
-
-                val existing = info(app, packageId)
-                if (existing != null && existing.longVersionCode >= archive.longVersionCode) {
-                    file.delete()
-                    set(emulator.name, installedState(describe(app, existing), emulator))
-                    return@launch
-                }
-
-                set(emulator.name, InstallState.WaitingForApproval)
-                commit(app, file, emulator.name, packageId)
-            } catch (error: Exception) {
-                val message = error.message ?: "Something went wrong."
-                val stillInstalled = try {
-                    findInstalled(app, emulator)
-                } catch (_: Exception) {
-                    null
-                }
-                if (stillInstalled != null) {
-                    // The emulator is on the device; only the update check failed.
-                    main.post { notices[emulator.name] = message }
-                    set(emulator.name, installedState(stillInstalled, emulator))
-                } else {
-                    set(emulator.name, InstallState.Failed(message))
-                }
+            for (emulator in queue) {
+                val source = emulator.source ?: continue
+                run(app, emulator, source)
+                var waited = 0
+                // The state is posted to the main thread, so give it a moment before reading it.
+                do {
+                    delay(500)
+                    waited += 1
+                } while (waited < 600 && states[emulator.name] == InstallState.WaitingForApproval)
             }
         }
     }
+
+    /** Which release each pending install is, saved once Android reports the install done. */
+    private val releases = HashMap<String, String>()
+
+    private fun run(app: Context, emulator: Emulator, source: Source) {
+        try {
+            abandon(app, emulator.name)
+            val found = findInstalled(app, emulator)
+            if (found != null && found.fromPlayStore) {
+                // The Play Store owns this copy. Installing another build would create a duplicate.
+                set(emulator.name, installedState(found, emulator))
+                return
+            }
+
+            val (fileName, address, marker) = if (source.type == "direct") {
+                val link = DirectSource.resolve(source) { Net.getText(it, "text/html,*/*") }
+                // A fixed address says nothing about the version, so the server's own fingerprint stands in.
+                val mark = if (source.apk.isNotBlank()) runCatching { Net.fingerprint(link) }.getOrNull() else link
+                Triple(DirectSource.fileName(link), link, mark)
+            } else {
+                val release = GitHubReleases.parse(Net.getText(GitHubReleases.latestUrl(source)))
+                val asset = GitHubReleases.pickAsset(release.assets, source.assets, Build.VERSION.SDK_INT)
+                    ?: throw IllegalStateException("The latest release has no download that fits this device.")
+                Triple(asset.name, asset.url, release.tag)
+            }
+
+            set(emulator.name, InstallState.Downloading(0))
+            val file = File(File(app.cacheDir, "downloads"), fileName)
+            Net.download(address, file) { percent ->
+                set(emulator.name, InstallState.Downloading(percent))
+            }
+
+            val archive = app.packageManager.getPackageArchiveInfo(file.absolutePath, 0)
+                ?: throw IllegalStateException("The downloaded file is not a valid app.")
+            val packageId = archive.packageName
+
+            if (found != null && found.packageId != packageId) {
+                // Same emulator, different edition. Leave the installed one alone.
+                file.delete()
+                set(emulator.name, InstallState.Installed(found.version, "another source"))
+                return
+            }
+            Prefs.savePackageId(app, emulator.name, packageId)
+
+            val existing = info(app, packageId)
+            if (existing != null && existing.longVersionCode >= archive.longVersionCode) {
+                file.delete()
+                if (marker != null) Prefs.saveRelease(app, emulator.name, marker)
+                set(emulator.name, installedState(describe(app, existing), emulator))
+                return
+            }
+
+            if (marker != null) synchronized(releases) { releases[emulator.name] = marker }
+            set(emulator.name, InstallState.WaitingForApproval)
+            commit(app, file, emulator.name, packageId)
+        } catch (error: Exception) {
+            val message = error.message ?: "Something went wrong."
+            val stillInstalled = try {
+                findInstalled(app, emulator)
+            } catch (_: Exception) {
+                null
+            }
+            if (stillInstalled != null) {
+                // The emulator is on the device; only the update check failed.
+                main.post { notices[emulator.name] = message }
+                set(emulator.name, installedState(stillInstalled, emulator))
+            } else {
+                set(emulator.name, InstallState.Failed(message))
+            }
+        }
+    }
+
+    /** The page where Android asks before removing an app. Loadout never uninstalls silently. */
+    fun uninstallIntent(packageId: String): Intent =
+        Intent(Intent.ACTION_DELETE, Uri.parse("package:$packageId")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
     private fun commit(context: Context, file: File, emulatorName: String, packageId: String) {
         val installer = context.packageManager.packageInstaller
@@ -263,6 +304,7 @@ object InstallManager {
             set(emulatorName, InstallState.Failed(error))
             return
         }
+        synchronized(releases) { releases.remove(emulatorName) }?.let { Prefs.saveRelease(context, emulatorName, it) }
         val installed = packageId?.let { info(context, it) }
         set(
             emulatorName,

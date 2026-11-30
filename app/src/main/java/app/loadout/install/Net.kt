@@ -39,6 +39,23 @@ object Net {
         }
     }
 
+    /**
+     * A short text that changes when the file at this address changes, read from the server's
+     * headers without downloading the file. Null when the server gives nothing to go on.
+     */
+    fun fingerprint(url: String): String? {
+        val connection = open(url)
+        connection.requestMethod = "HEAD"
+        try {
+            check(connection)
+            return connection.getHeaderField("ETag")
+                ?: connection.getHeaderField("Last-Modified")
+                ?: connection.contentLengthLong.takeIf { it > 0 }?.toString()
+        } finally {
+            connection.disconnect()
+        }
+    }
+
     /** Downloads to a temporary file first, so a broken download never looks complete. */
     /**
      * onProgress reports a percentage when the server says how big the file is.

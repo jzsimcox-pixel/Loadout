@@ -5,6 +5,7 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.os.Environment
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -32,8 +33,11 @@ import app.loadout.debug.LinkResult
 import app.loadout.debug.LinkStep
 import app.loadout.debug.PairingService
 import app.loadout.device.DeviceDetector
+import app.loadout.install.AppMatcher
 import app.loadout.install.BiosHookup
 import app.loadout.install.BiosView
+import app.loadout.install.Drivers
+import app.loadout.install.DriversView
 import app.loadout.install.EsdeHookup
 import app.loadout.install.EsdeView
 import app.loadout.install.InstallManager
@@ -41,12 +45,16 @@ import app.loadout.install.InstallState
 import app.loadout.install.SettingsHookup
 import app.loadout.install.SettingsView
 import app.loadout.install.ThemeInstaller
+import app.loadout.install.Updates
+import app.loadout.install.UpdatesView
 import app.loadout.storage.EsdePick
+import app.loadout.storage.Keeper
 import app.loadout.storage.LogoIndex
 import app.loadout.storage.LogoRenderer
 import app.loadout.storage.Prefs
 import app.loadout.storage.Storage
 import app.loadout.storage.VolumeScan
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -59,6 +67,9 @@ private sealed interface Screen {
     data object Theme : Screen
     data object Esde : Screen
     data object Bios : Screen
+    data object Tools : Screen
+    data object Drivers : Screen
+    data object Updates : Screen
     data object Settings : Screen
     data object Link : Screen
 }
@@ -109,6 +120,12 @@ fun LoadoutApp(catalog: Catalog, resumeCount: Int, crashReport: String?, onCrash
     var biosView by remember { mutableStateOf<BiosView>(BiosView.Loading) }
     var biosMessage by remember { mutableStateOf<String?>(null) }
     var biosReload by remember { mutableIntStateOf(0) }
+    var driversView by remember { mutableStateOf<DriversView>(DriversView.Loading) }
+    var driversMessage by remember { mutableStateOf<String?>(null) }
+    var driversWorking by remember { mutableStateOf<String?>(null) }
+    var driversReload by remember { mutableIntStateOf(0) }
+    var updatesView by remember { mutableStateOf<UpdatesView>(UpdatesView.Loading) }
+    var updatesReload by remember { mutableIntStateOf(0) }
     var settingsView by remember { mutableStateOf<SettingsView>(SettingsView.Loading) }
     var settingsMessage by remember { mutableStateOf<String?>(null) }
     var settingsReload by remember { mutableIntStateOf(0) }
@@ -201,7 +218,7 @@ fun LoadoutApp(catalog: Catalog, resumeCount: Int, crashReport: String?, onCrash
     /** Leaving Emulator settings closes the wireless debugging connection again. */
     fun leaveSettings() {
         scope.launch(Dispatchers.IO) { DebugLink.finish(context) }
-        screen = Screen.Review
+        screen = Screen.Tools
     }
 
     fun backToSettings() {
@@ -223,7 +240,8 @@ fun LoadoutApp(catalog: Catalog, resumeCount: Int, crashReport: String?, onCrash
         }
         screen = when {
             current is Screen.Detail && current.fromReview -> Screen.Review
-            current == Screen.Esde -> Screen.Review
+            current == Screen.Esde || current == Screen.Drivers || current == Screen.Updates -> Screen.Tools
+            current == Screen.Tools -> Screen.Review
             current is Screen.Detail || current == Screen.Review -> Screen.Systems
             else -> Screen.Detect
         }
@@ -295,6 +313,18 @@ fun LoadoutApp(catalog: Catalog, resumeCount: Int, crashReport: String?, onCrash
                 LaunchedEffect(recipe.id, emulator.name, resumeCount) {
                     InstallManager.refresh(context, emulator)
                 }
+                var removalStep by remember(recipe.id) { mutableStateOf<Removal>(Removal.None) }
+                val installedNow = InstallManager.states[emulator.name] is InstallState.Installed
+                // The same app often serves several systems, and is only offered for removal once none use it.
+                val shared = catalog.systems.any {
+                    it.id != recipe.id && it.id in chosen &&
+                        AppMatcher.baseName(chosenEmulator(it).name) == AppMatcher.baseName(emulator.name)
+                }
+                val removal = when {
+                    removalStep != Removal.None -> removalStep
+                    recipe.id !in chosen && installedNow && !shared -> Removal.Offer
+                    else -> Removal.None
+                }
                 DetailScreen(
                     recipe = recipe,
                     scan = volume?.card,
@@ -324,7 +354,52 @@ fun LoadoutApp(catalog: Catalog, resumeCount: Int, crashReport: String?, onCrash
                         }
                     },
                     onToggle = { toggle(recipe.id) },
+                    removal = removal,
+                    onUninstall = {
+                        scope.launch {
+                            removalStep = withContext(Dispatchers.IO) {
+                                val found = InstallManager.findInstalled(context, emulator)
+                                if (found == null) {
+                                    Removal.None
+                                } else {
+                                    val folder = File(Environment.getExternalStorageDirectory(), "Android/data/${found.packageId}/files")
+                                    Removal.Confirm(found.packageId, folder.path, Keeper.measure(folder))
+                                }
+                            }
+                        }
+                    },
+                    onConfirmUninstall = {
+                        val step = removalStep
+                        if (step is Removal.Confirm) {
+                            scope.launch {
+                                removalStep = Removal.Working
+                                val problem = withContext(Dispatchers.IO) {
+                                    try {
+                                        if (step.data != null && step.data.files > 0) {
+                                            val kept = File(Environment.getExternalStorageDirectory(), "Loadout/Kept")
+                                            Keeper.keep(File(step.folder), kept, AppMatcher.baseName(emulator.name))
+                                        }
+                                        null
+                                    } catch (error: Exception) {
+                                        "Loadout couldn't copy the folder: ${error.message ?: "unknown error"}"
+                                    }
+                                }
+                                if (problem != null) {
+                                    removalStep = Removal.Problem(problem)
+                                } else {
+                                    removalStep = Removal.None
+                                    try {
+                                        context.startActivity(InstallManager.uninstallIntent(step.packageId))
+                                    } catch (_: ActivityNotFoundException) {
+                                        removalStep = Removal.Problem("Android has no uninstall page on this device.")
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    onCancelUninstall = { removalStep = Removal.None },
                     onBack = { screen = if (current.fromReview) Screen.Review else Screen.Systems },
+
                 )
             }
         }
@@ -341,21 +416,7 @@ fun LoadoutApp(catalog: Catalog, resumeCount: Int, crashReport: String?, onCrash
                 emulatorFor = { chosenEmulator(it) },
                 onOpen = { screen = Screen.Detail(it, fromReview = true) },
                 onFoldersCreated = { rescanCount += 1 },
-                onEsde = {
-                    esdeView = EsdeView.Loading
-                    esdeMessage = null
-                    screen = Screen.Esde
-                },
-                onBios = {
-                    biosView = BiosView.Loading
-                    biosMessage = null
-                    screen = Screen.Bios
-                },
-                onSettings = {
-                    settingsView = SettingsView.Loading
-                    settingsMessage = null
-                    screen = Screen.Settings
-                },
+                onTools = { screen = Screen.Tools },
                 onBack = { screen = Screen.Systems },
             )
         }
@@ -398,7 +459,76 @@ fun LoadoutApp(catalog: Catalog, resumeCount: Int, crashReport: String?, onCrash
                         esdeReload += 1
                     }
                 },
-                onBack = { screen = Screen.Review },
+                onBack = { screen = Screen.Tools },
+            )
+        }
+
+        Screen.Tools -> ToolsScreen(
+            tools = listOf(
+                Triple("Set up ES-DE", "point ES-DE at your emulators") {
+                    esdeView = EsdeView.Loading
+                    esdeMessage = null
+                    screen = Screen.Esde
+                },
+                Triple("BIOS files", "find them and put them in place") {
+                    biosView = BiosView.Loading
+                    biosMessage = null
+                    screen = Screen.Bios
+                },
+                Triple("Emulator settings", "apply Loadout's tuned settings") {
+                    settingsView = SettingsView.Loading
+                    settingsMessage = null
+                    screen = Screen.Settings
+                },
+                Triple("Graphics drivers", "download drivers for this device's chip") {
+                    driversView = DriversView.Loading
+                    driversMessage = null
+                    screen = Screen.Drivers
+                },
+                Triple("Updates", "check your emulators for new releases") {
+                    updatesView = UpdatesView.Loading
+                    screen = Screen.Updates
+                },
+            ),
+            onBack = { screen = Screen.Review },
+        )
+
+        Screen.Drivers -> {
+            LaunchedEffect(driversReload) {
+                driversView = withContext(Dispatchers.IO) { Drivers.load(context) }
+            }
+            DriversScreen(
+                view = driversView,
+                message = driversMessage,
+                working = driversWorking,
+                onDownload = { row ->
+                    driversWorking = row.tag
+                    scope.launch {
+                        val failed = withContext(Dispatchers.IO) { Drivers.download(row) }
+                        driversMessage = if (failed.isEmpty()) {
+                            "Saved ${row.files.size} ${if (row.files.size == 1) "file" else "files"} to ${Drivers.folder().path}. Import it in the emulator's driver setting."
+                        } else {
+                            "${failed.size} of ${row.files.size} files could not be downloaded. Try again."
+                        }
+                        driversWorking = null
+                        driversReload += 1
+                    }
+                },
+                onBack = { screen = Screen.Tools },
+            )
+        }
+
+        Screen.Updates -> {
+            val emulators = catalog.systems.filter { it.id in chosen }.map { chosenEmulator(it) }
+            // Coming back from Android's install prompt counts as a resume, which rechecks.
+            LaunchedEffect(updatesReload, resumeCount) {
+                updatesView = withContext(Dispatchers.IO) { Updates.load(context, emulators) }
+            }
+            UpdatesScreen(
+                view = updatesView,
+                installStates = InstallManager.states,
+                onUpdate = { rows -> InstallManager.installAll(context, rows.map { it.emulator }) },
+                onBack = { screen = Screen.Tools },
             )
         }
 

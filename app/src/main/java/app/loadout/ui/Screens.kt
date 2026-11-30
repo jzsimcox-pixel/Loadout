@@ -59,16 +59,23 @@ import app.loadout.debug.PairState
 import app.loadout.device.DeviceInfo
 import app.loadout.install.AppMatcher
 import app.loadout.install.BiosView
+import app.loadout.install.DriverFit
+import app.loadout.install.DriverRow
+import app.loadout.install.DriversView
 import app.loadout.install.EsdeView
 import app.loadout.install.InstallState
 import app.loadout.install.SettingsView
 import app.loadout.install.ThemeState
+import app.loadout.install.UpdateRow
+import app.loadout.install.UpdateStatus
+import app.loadout.install.UpdatesView
 import app.loadout.storage.BiosRow
 import app.loadout.storage.BiosStatus
 import app.loadout.storage.CardScan
 import app.loadout.storage.EsdeRow
 import app.loadout.storage.EsdeStatus
 import app.loadout.storage.FolderPlanner
+import app.loadout.storage.KeptData
 import app.loadout.storage.SettingChange
 import app.loadout.storage.SettingsRow
 import app.loadout.storage.SettingsStatus
@@ -411,12 +418,17 @@ fun DetailScreen(
     onCancelInstall: () -> Unit,
     onOpenPage: (String) -> Unit,
     onToggle: () -> Unit,
+    removal: Removal,
+    onUninstall: () -> Unit,
+    onConfirmUninstall: () -> Unit,
+    onCancelUninstall: () -> Unit,
     onBack: () -> Unit,
 ) {
     val games = scan?.gamesFor(recipe.id) ?: 0
     val folder = scan?.folderFor(recipe.id)
     val primaryFocus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { requestFocusSafely(primaryFocus) }
+    val asking = removal is Removal.Confirm || removal is Removal.Working
+    LaunchedEffect(asking) { requestFocusSafely(primaryFocus) }
     // An emulator that another source keeps updated gets no install button: Loadout leaves it alone.
     val managedElsewhere = installState is InstallState.Installed && installState.managedBy != null
     val source = chosen.source
@@ -507,6 +519,40 @@ fun DetailScreen(
                 }
                 Label(supportNote(recipe.support), size = 13.sp, color = Palette.Muted)
                 Spacer(Modifier.height(2.dp))
+                if (removal is Removal.Problem) {
+                    Label("Nothing was uninstalled. ${removal.message}", size = 13.sp, color = Palette.Warn)
+                }
+                if (removal is Removal.Confirm || removal is Removal.Working) {
+                    val name = AppMatcher.baseName(chosen.name)
+                    val data = (removal as? Removal.Confirm)?.data
+                    val stays = "Your games and everything on the card stay where they are."
+                    Label(
+                        when {
+                            removal is Removal.Working -> "Copying $name's folder…"
+                            data == null ->
+                                "Loadout can't read $name's own folder on this device, so saves or settings kept only inside the app would be lost when Android uninstalls it. $stays"
+                            data.files == 0 -> "$name's own folder is empty, so there is nothing to keep. $stays"
+                            else ->
+                                "Android deletes $name's own folder when the app is uninstalled. Loadout will first copy it " +
+                                    "(${plural(data.files, "file", "files")}, ${sizeText(data.bytes)}) to Loadout/Kept on internal storage. $stays"
+                        },
+                        size = 13.sp,
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        if (removal is Removal.Confirm) {
+                            ActionButton(
+                                text = when {
+                                    data == null -> "Uninstall anyway"
+                                    data.files == 0 -> "Uninstall $name"
+                                    else -> "Copy data and uninstall"
+                                },
+                                onClick = onConfirmUninstall,
+                                textColor = Palette.Warn,
+                            )
+                            ActionButton(text = "Cancel", onClick = onCancelUninstall, modifier = Modifier.focusRequester(primaryFocus))
+                        }
+                    }
+                } else
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (showInstallButton) {
                         ActionButton(
@@ -547,6 +593,13 @@ fun DetailScreen(
                         onClick = onToggle,
                         textColor = if (on) Palette.Warn else Palette.Text,
                     )
+                    if (removal is Removal.Offer || removal is Removal.Problem) {
+                        ActionButton(
+                            text = "Uninstall ${AppMatcher.baseName(chosen.name)}",
+                            onClick = onUninstall,
+                            textColor = Palette.Warn,
+                        )
+                    }
                 }
             }
         }
@@ -646,9 +699,7 @@ fun ReviewScreen(
     emulatorFor: (SystemRecipe) -> Emulator,
     onOpen: (String) -> Unit,
     onFoldersCreated: () -> Unit,
-    onEsde: () -> Unit,
-    onBios: () -> Unit,
-    onSettings: () -> Unit,
+    onTools: () -> Unit,
     onBack: () -> Unit,
 ) {
     val scan = volume?.card
@@ -752,9 +803,7 @@ fun ReviewScreen(
                 if (missing.isNotEmpty()) {
                     ActionButton(text = "Create ${missing.size} missing folders", onClick = { confirming = true })
                 }
-                ActionButton(text = "Set up ES-DE", onClick = onEsde)
-                ActionButton(text = "BIOS", onClick = onBios)
-                ActionButton(text = "Emulator settings", onClick = onSettings)
+                ActionButton(text = "Setup tools", onClick = onTools, primary = missing.isEmpty())
                 ActionButton(text = "Back", onClick = onBack)
             }
         }
@@ -966,6 +1015,25 @@ private fun changeText(change: SettingChange): String {
 
 private fun plural(count: Int, one: String, many: String): String = if (count == 1) "1 $one" else "$count $many"
 
+private fun sizeText(bytes: Long): String = when {
+    bytes >= 1_000_000_000 -> String.format("%.1f GB", bytes / 1_000_000_000.0)
+    bytes >= 1_000_000 -> "${bytes / 1_000_000} MB"
+    else -> "${maxOf(1, bytes / 1000)} KB"
+}
+
+/** Where an uninstall stands on the system's page. */
+sealed interface Removal {
+    data object None : Removal
+
+    /** The emulator is installed, no longer in the setup, and no other system uses it. */
+    data object Offer : Removal
+
+    /** data: what a copy of the emulator's own folder would hold, or null when it cannot be read. */
+    data class Confirm(val packageId: String, val folder: String, val data: KeptData?) : Removal
+    data object Working : Removal
+    data class Problem(val message: String) : Removal
+}
+
 @Composable
 fun SettingsScreen(
     view: SettingsView,
@@ -1074,6 +1142,231 @@ fun SettingsScreen(
                     primary = true,
                 )
             }
+            ActionButton(
+                text = "Back",
+                onClick = onBack,
+                modifier = if (rows.isEmpty()) Modifier.focusRequester(firstFocus) else Modifier,
+            )
+        }
+    }
+}
+
+// ---------------------------------------------------------------- Setup tools
+
+/** The list of things Loadout can set up once the emulators are installed. */
+@Composable
+fun ToolsScreen(tools: List<Triple<String, String, () -> Unit>>, onBack: () -> Unit) {
+    val firstFocus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { requestFocusSafely(firstFocus) }
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Palette.Bg)
+            .padding(ScreenPadding),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        TopBar("Setup tools", "Loadout")
+        Label(
+            "Each tool shows what it would do before it changes anything. Work down the list on a new device, or open one on its own.",
+            size = 13.sp,
+            color = Palette.Muted,
+        )
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .clip(RoundedCornerShape(14.dp))
+                .background(Palette.Surface)
+                .border(1.dp, Palette.Border, RoundedCornerShape(14.dp))
+                .padding(horizontal = 8.dp, vertical = 4.dp)
+                .verticalScroll(rememberScrollState()),
+        ) {
+            tools.forEachIndexed { index, (name, value, open) ->
+                SetupRow(
+                    name = name,
+                    value = value,
+                    onClick = open,
+                    modifier = if (index == 0) Modifier.focusRequester(firstFocus) else Modifier,
+                )
+            }
+        }
+        BottomBar {
+            KeyHint("A", "Open")
+            KeyHint("B", "Back")
+            Spacer(Modifier.weight(1f))
+            ActionButton(text = "Back", onClick = onBack)
+        }
+    }
+}
+
+// ---------------------------------------------------------------- Updates
+
+private fun updateText(row: UpdateRow, state: InstallState?): String {
+    val version = "version ${row.version}"
+    return when {
+        state == InstallState.Checking -> "checking…"
+        state is InstallState.Downloading -> "downloading ${state.percent}%"
+        state == InstallState.WaitingForApproval -> "waiting for your OK in Android's prompt"
+        state == InstallState.NeedsPermission -> "Android needs your OK to install apps · open the system's page"
+        state is InstallState.Failed -> "failed: ${state.message}"
+        else -> when (row.status) {
+            UpdateStatus.CURRENT -> "$version · up to date"
+            UpdateStatus.AVAILABLE -> "$version · update available"
+            UpdateStatus.UNCHECKED -> "$version · not checked yet · A to check"
+            UpdateStatus.ELSEWHERE -> "$version · updated by ${row.managedBy}"
+            UpdateStatus.NO_SOURCE -> "$version · no installer yet"
+            UpdateStatus.FAILED -> "$version · couldn't check: ${row.detail ?: "no answer"}"
+        }
+    }
+}
+
+@Composable
+fun UpdatesScreen(
+    view: UpdatesView,
+    installStates: Map<String, InstallState>,
+    onUpdate: (List<UpdateRow>) -> Unit,
+    onBack: () -> Unit,
+) {
+    val rows = (view as? UpdatesView.Ready)?.rows.orEmpty()
+    val pending = rows.filter { it.status == UpdateStatus.AVAILABLE || it.status == UpdateStatus.UNCHECKED }
+    val known = pending.count { it.status == UpdateStatus.AVAILABLE }
+    val busy = rows.any { installStates[it.emulator.name]?.busy == true }
+    val firstFocus = remember { FocusRequester() }
+    LaunchedEffect(view) { requestFocusSafely(firstFocus) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Palette.Bg)
+            .padding(ScreenPadding),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        TopBar("Updates", if (view is UpdatesView.Ready) "$known available" else "")
+        Label(
+            text = when (view) {
+                UpdatesView.Loading -> "Checking each project for a newer release…"
+                is UpdatesView.Ready ->
+                    "Android asks before each install, one at a time. An emulator installed before Loadout kept track " +
+                        "has to be downloaded once to compare. Press A on a row to update just that one."
+            },
+            size = 13.sp,
+            color = Palette.Muted,
+        )
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .clip(RoundedCornerShape(14.dp))
+                .background(Palette.Surface)
+                .border(1.dp, Palette.Border, RoundedCornerShape(14.dp))
+                .padding(horizontal = 8.dp, vertical = 4.dp)
+                .verticalScroll(rememberScrollState()),
+        ) {
+            if (view is UpdatesView.Ready && rows.isEmpty()) {
+                Label(
+                    "None of your selected systems has its emulator installed yet.",
+                    size = 14.sp,
+                    color = Palette.Muted,
+                    modifier = Modifier.padding(12.dp),
+                )
+            }
+            rows.forEachIndexed { index, row ->
+                SetupRow(
+                    name = row.name,
+                    value = updateText(row, installStates[row.emulator.name]),
+                    onClick = { if (row in pending && !busy) onUpdate(listOf(row)) },
+                    modifier = if (index == 0) Modifier.focusRequester(firstFocus) else Modifier,
+                )
+            }
+        }
+        BottomBar {
+            KeyHint("A", "Update one")
+            KeyHint("B", "Back")
+            Spacer(Modifier.weight(1f))
+            if (pending.isNotEmpty() && !busy) {
+                ActionButton(
+                    text = if (known == pending.size) "Update all ${pending.size}" else "Check and update ${pending.size}",
+                    onClick = { onUpdate(pending) },
+                    primary = true,
+                )
+            }
+            ActionButton(
+                text = "Back",
+                onClick = onBack,
+                modifier = if (rows.isEmpty()) Modifier.focusRequester(firstFocus) else Modifier,
+            )
+        }
+    }
+}
+
+// ---------------------------------------------------------------- Graphics drivers
+
+@Composable
+fun DriversScreen(
+    view: DriversView,
+    message: String?,
+    working: String?,
+    onDownload: (DriverRow) -> Unit,
+    onBack: () -> Unit,
+) {
+    val ready = view as? DriversView.Ready
+    val rows = ready?.rows.orEmpty()
+    val firstFocus = remember { FocusRequester() }
+    LaunchedEffect(view) { requestFocusSafely(firstFocus) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Palette.Bg)
+            .padding(ScreenPadding),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        TopBar("Graphics drivers", ready?.gpu ?: "")
+        Label(
+            text = message ?: when (view) {
+                DriversView.Loading -> "Reading the newest drivers…"
+                is DriversView.Failed -> "Loadout couldn't read the driver list. ${view.message}"
+                is DriversView.Ready ->
+                    (if (view.gpu != null) "This device has an ${view.gpu}. " else "Loadout doesn't know this device's graphics chip, so check each driver's notes. ") +
+                        "Drivers are saved to ${view.folder}. Loadout doesn't switch any emulator's driver: " +
+                        "import the file in the emulator's own driver setting, and switch back there if a game looks wrong."
+            },
+            size = 13.sp,
+            color = if (message != null) Palette.Text else Palette.Muted,
+        )
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .clip(RoundedCornerShape(14.dp))
+                .background(Palette.Surface)
+                .border(1.dp, Palette.Border, RoundedCornerShape(14.dp))
+                .padding(horizontal = 8.dp, vertical = 4.dp)
+                .verticalScroll(rememberScrollState()),
+        ) {
+            rows.forEachIndexed { index, row ->
+                val fit = when (row.fit) {
+                    DriverFit.LISTED -> "its notes list your chip · "
+                    DriverFit.OTHER -> "its notes list other chips · "
+                    DriverFit.UNSAID -> ""
+                }
+                val state = when {
+                    working == row.tag -> "downloading…"
+                    row.saved -> "saved"
+                    else -> "A to download"
+                }
+                SetupRow(
+                    name = shorten(row.title),
+                    value = fit + state,
+                    onClick = { if (working == null && !row.saved) onDownload(row) },
+                    modifier = if (index == 0) Modifier.focusRequester(firstFocus) else Modifier,
+                )
+            }
+        }
+        BottomBar {
+            KeyHint("A", "Download")
+            KeyHint("B", "Back")
+            Spacer(Modifier.weight(1f))
             ActionButton(
                 text = "Back",
                 onClick = onBack,

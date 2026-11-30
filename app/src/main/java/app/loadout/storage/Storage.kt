@@ -132,6 +132,14 @@ object Prefs {
         }.apply()
     }
 
+    /** The release an emulator was at when Loadout last installed or checked it. */
+    fun loadRelease(context: Context, emulatorName: String): String? =
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).getString("release:$emulatorName", null)
+
+    fun saveRelease(context: Context, emulatorName: String, release: String) {
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putString("release:$emulatorName", release).apply()
+    }
+
     fun saveSelection(context: Context, selected: Set<String>) {
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
             .edit()

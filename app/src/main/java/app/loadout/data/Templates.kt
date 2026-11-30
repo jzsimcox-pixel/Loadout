@@ -21,9 +21,14 @@ data class TemplateFile(
     val optional: String = "",
 )
 
+/** A setting that holds an internal resolution. key is the setting's path; its last part is its name in the file. */
+@Serializable
+data class ResolutionKey(val file: String, val key: String)
+
 @Serializable
 data class EmulatorTemplates(
     val files: List<TemplateFile> = emptyList(),
+    val resolution: List<ResolutionKey> = emptyList(),
 )
 
 /**
@@ -35,6 +40,8 @@ data class TemplateManifest(
     val version: Int,
     val profile: String = "",
     val profileName: String = "",
+    /** The short side, in pixels, of the screen the settings were tuned on. */
+    val tunedHeight: Int = 1080,
     val emulators: Map<String, EmulatorTemplates> = emptyMap(),
 )
 

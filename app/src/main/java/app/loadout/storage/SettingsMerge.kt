@@ -29,6 +29,37 @@ object Placeholders {
         fill(text, values).split("\n").filterNot { unresolved(it) }.joinToString("\n")
 }
 
+/**
+ * Fits internal resolution settings to a screen. The templates hold values tuned for one
+ * screen; on a taller or shorter one each is scaled by the same proportion.
+ */
+object ResolutionFit {
+    /**
+     * Scales one value. Whole numbers stay whole and never drop below 1; values written with a
+     * decimal point move in half steps. keepPoint writes "3.0" where a whole result would be "3".
+     */
+    fun scale(value: String, factor: Double, keepPoint: Boolean = false): String {
+        val number = value.toDoubleOrNull() ?: return value
+        if (!value.contains('.')) return maxOf(1, Math.round(number * factor).toInt()).toString()
+        val halves = maxOf(2L, Math.round(number * factor * 2))
+        return if (halves % 2 == 0L && !keepPoint) (halves / 2).toString() else (halves / 2.0).toString()
+    }
+
+    /**
+     * Rewrites the named settings in a template's text. Works on "name = 3", name = "3" and
+     * "name": 3 alike. A name that is not found leaves the text as it was.
+     */
+    fun apply(template: String, names: List<String>, factor: Double, keepPoint: Boolean = false): String {
+        if (factor == 1.0) return template
+        var text = template
+        for (name in names) {
+            val line = Regex("(?m)^(\\s*\"?${Regex.escape(name)}\"?\\s*[=:]\\s*\"?)([0-9.]+)")
+            text = line.replace(text) { it.groupValues[1] + scale(it.groupValues[2], factor, keepPoint) }
+        }
+        return text
+    }
+}
+
 /** A file as a list of lines that can be put back together with its own line endings. */
 private class Lines(text: String) {
     private val eol = if (text.contains("\r\n")) "\r\n" else "\n"

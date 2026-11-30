@@ -174,6 +174,7 @@ manifest = {
     "version": 2,
     "profile": "ayn-odin2-portal",
     "profileName": "AYN Odin 2 Portal",
+    "tunedHeight": 1080,
     "placeholders": {
         "INTERNAL": "internal storage",
         "PKG": "the emulator's Android package name",

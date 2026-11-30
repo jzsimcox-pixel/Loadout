@@ -7,6 +7,7 @@ import app.loadout.install.GitHubReleases
 import app.loadout.install.UpdateStatus
 import app.loadout.install.Updates
 import app.loadout.storage.Keeper
+import app.loadout.storage.ResolutionFit
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -69,6 +70,28 @@ class ToolsTest {
         assertEquals(UpdateStatus.CURRENT, Updates.compare("v9", "v9"))
         assertEquals(UpdateStatus.AVAILABLE, Updates.compare("v8", "v9"))
         assertEquals(UpdateStatus.UNCHECKED, Updates.compare(null, "v9"))
+    }
+
+    @Test
+    fun resolutionSettingsAreScaledToTheScreen() {
+        // Tuned for 1080 pixels; a 1440-pixel screen is a third taller.
+        val taller = 1440.0 / 1080
+        assertEquals("7", ResolutionFit.scale("5", taller))
+        assertEquals("4", ResolutionFit.scale("3", taller))
+        assertEquals("3.5", ResolutionFit.scale("2.5", taller))
+        assertEquals("1", ResolutionFit.scale("3", 0.2))
+        assertEquals("1.5", ResolutionFit.scale("2.5", 720.0 / 1080))
+        assertEquals("2", ResolutionFit.scale("2.5", 864.0 / 1080))
+        assertEquals("2.0", ResolutionFit.scale("2.5", 864.0 / 1080, keepPoint = true))
+
+        val cfg = "a = \"1\"\nswanstation_GPU_ResolutionScale = \"5\"\nb = \"5\"\n"
+        assertEquals(cfg.replace("\"5\"\nb", "\"7\"\nb"), ResolutionFit.apply(cfg, listOf("swanstation_GPU_ResolutionScale"), taller))
+        val ini = "[Settings]\nInternalResolution = 3\nShowFPS = True\n"
+        assertEquals("[Settings]\nInternalResolution = 4\nShowFPS = True\n", ResolutionFit.apply(ini, listOf("InternalResolution"), taller))
+        val json = "{\n  \"global\": {\n    \"upscaleFloat\": 2.5,\n    \"osdScale\": 65\n  }\n}"
+        assertEquals(json.replace("2.5", "3.5"), ResolutionFit.apply(json, listOf("upscaleFloat"), taller, keepPoint = true))
+        // The screen the settings were tuned on changes nothing.
+        assertEquals(ini, ResolutionFit.apply(ini, listOf("InternalResolution"), 1.0))
     }
 
     @Test

@@ -1,13 +1,16 @@
 package app.loadout.install
 
 import android.content.Context
+import android.os.Build
 import android.os.Environment
+import android.view.WindowManager
 import app.loadout.data.Catalog
 import app.loadout.data.Templates
 import app.loadout.debug.DebugLink
 import app.loadout.debug.LinkResult
 import app.loadout.device.DeviceInfo
 import app.loadout.storage.Prefs
+import app.loadout.storage.ResolutionFit
 import app.loadout.storage.SettingsPlanner
 import app.loadout.storage.SettingsRow
 import app.loadout.storage.SettingsStatus
@@ -35,6 +38,16 @@ object SettingsHookup {
             null
         }
 
+    /** The short side of the built-in screen, in pixels. */
+    private fun screenHeight(context: Context): Int {
+        val metrics = context.resources.displayMetrics
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val bounds = context.getSystemService(WindowManager::class.java)?.maximumWindowMetrics?.bounds
+            if (bounds != null) return minOf(bounds.width(), bounds.height())
+        }
+        return minOf(metrics.widthPixels, metrics.heightPixels)
+    }
+
     fun load(context: Context, catalog: Catalog, device: DeviceInfo): SettingsView {
         val manifest = try {
             Templates.parse(asset(context, "templates.json") ?: return SettingsView.NoTemplates)
@@ -42,6 +55,7 @@ object SettingsHookup {
             return SettingsView.NoTemplates
         }
         val internal = Environment.getExternalStorageDirectory().path
+        val factor = if (manifest.tunedHeight > 0) screenHeight(context).toDouble() / manifest.tunedHeight else 1.0
         val closedDoor = if (reconnect(context)) DebugLink.door(context) else null
         val emulators = catalog.systems.flatMap { listOf(it.emulator) + it.alternates }
 
@@ -62,7 +76,11 @@ object SettingsHookup {
                     Prefs.loadBiosDir(context)?.let { "BIOS_DIR" to it },
                     Prefs.loadEmulatorBios(context, name)?.let { "PS2_BIOS_FILE" to it },
                 )
-                SettingsPlanner.plan(name, templates, values, closedDoor) { asset(context, it) }
+                // On a screen of another height, the resolution settings are scaled to match it.
+                SettingsPlanner.plan(name, templates, values, closedDoor) { path ->
+                    val names = templates.resolution.filter { it.file == path }.map { it.key.substringAfterLast('/') }
+                    asset(context, path)?.let { ResolutionFit.apply(it, names, factor, keepPoint = path.endsWith(".json")) }
+                }
             }
         }
         val tunedOn = manifest.profileName.takeIf { it.isNotBlank() && manifest.profile != device.profileId }

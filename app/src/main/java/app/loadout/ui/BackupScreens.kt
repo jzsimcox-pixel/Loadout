@@ -112,7 +112,7 @@ private fun TickRow(
 }
 
 private fun kindDetail(kind: BackupKind, parts: Int, onCard: Boolean): String = when (kind) {
-    BackupKind.SAVES -> "Memory cards and in-game saves"
+    BackupKind.SAVES -> "Your progress in every game"
     BackupKind.STATES -> plural(parts, "emulator", "emulators")
     BackupKind.SETTINGS -> "Controls, graphics and per-game settings"
     BackupKind.BIOS -> "Only what isn't on ${if (onCard) "the card" else "this handheld"} yet"

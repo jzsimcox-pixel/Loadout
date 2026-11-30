@@ -10,7 +10,7 @@ import java.io.IOException
 
 /** The kinds of thing a backup holds. id is the name used in files; title is shown to the user. */
 enum class BackupKind(val id: String, val title: String) {
-    SAVES("saves", "Saves"),
+    SAVES("saves", "Memory cards and saves"),
     STATES("states", "Save states"),
     BIOS("bios", "BIOS, keys and firmware"),
     SETTINGS("settings", "Settings"),

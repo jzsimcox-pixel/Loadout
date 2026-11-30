@@ -11,6 +11,7 @@ other licence is downloaded. report.json holds what was found, for a person to c
 import json
 import sys
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -20,11 +21,22 @@ AGENT = "LoadoutConsolePhotos/1.0 (https://github.com; build script)"
 FREE = ("public domain", "cc0", "pd")
 
 
+def fetch(url):
+    """The bytes at an address. Commons asks busy clients to slow down, so a refusal is waited out."""
+    for attempt in range(6):
+        try:
+            request = urllib.request.Request(url, headers={"User-Agent": AGENT})
+            with urllib.request.urlopen(request, timeout=60) as response:
+                return response.read()
+        except urllib.error.HTTPError as error:
+            if error.code not in (429, 503) or attempt == 5:
+                raise
+            time.sleep(20 * (attempt + 1))
+
+
 def call(params):
-    url = API + "?" + urllib.parse.urlencode({**params, "format": "json"})
-    request = urllib.request.Request(url, headers={"User-Agent": AGENT})
-    with urllib.request.urlopen(request, timeout=30) as response:
-        return json.load(response)
+    time.sleep(1)
+    return json.loads(fetch(API + "?" + urllib.parse.urlencode({**params, "format": "json"})))
 
 
 def describe(titles):
@@ -81,14 +93,12 @@ def survey(source, out):
         for number, match in enumerate(free[:12], start=1):
             ending = ".png" if match["thumb"].lower().endswith(".png") else ".jpg"
             name = f"survey-{system}-{number:02d}{ending}"
-            request = urllib.request.Request(match["thumb"], headers={"User-Agent": AGENT})
             try:
-                with urllib.request.urlopen(request, timeout=60) as response:
-                    (out / name).write_bytes(response.read())
+                (out / name).write_bytes(fetch(match["thumb"]))
                 kept.append({**match, "saved": name})
             except Exception as error:  # one bad download should not end the survey
                 print("skipped", match["title"], error)
-            time.sleep(0.5)
+            time.sleep(2)
         report[system] = {"looked_at": len(found), "free": kept,
                           "other_licences": sorted({v["licence"] for v in found.values() if not is_free(v["licence"])})}
         print(system, "->", len(found), "looked at,", len(kept), "free")
@@ -111,9 +121,8 @@ def main(source, out):
             match = named.get(name.replace(" ", "-")) or named.get(name)
             if match and is_free(match["licence"]) and match["thumb"]:
                 ending = ".png" if match["thumb"].lower().endswith(".png") else ".jpg"
-                request = urllib.request.Request(match["thumb"], headers={"User-Agent": AGENT})
-                with urllib.request.urlopen(request, timeout=60) as response:
-                    (out / (system + ending)).write_bytes(response.read())
+                (out / (system + ending)).write_bytes(fetch(match["thumb"]))
+                time.sleep(2)
                 entry["chosen"] = match
                 break
         report[system] = entry

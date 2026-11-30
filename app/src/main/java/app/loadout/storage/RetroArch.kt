@@ -203,11 +203,12 @@ object RetroArchLook {
     }
 
     /**
-     * The values that have no picture: XMB's Wallpaper colour and Custom icons show files of
-     * the user's own, and the rest could not be captured with the RetroArch the tool ran.
+     * The values that have no picture. XMB's Wallpaper colour and Custom icons show files of
+     * the user's own. The rest are newer than the RetroArch the pictures were captured with:
+     * XMB's two greys, the FlatUX icons and Ozone's last two colours.
      */
     private val noPicture = setOf(
-        "xmb-colour-10", "xmb-icons-6", "xmb-icons-2", "xmb-icons-4", "xmb-icons-7", "ozone-colour-13", "ozone-colour-14",
+        "xmb-colour-10", "xmb-colour-20", "xmb-colour-21", "xmb-icons-2", "xmb-icons-6", "ozone-colour-13", "ozone-colour-14",
     )
 
     /** Every picture the rows can ask for, so a test can check each one is bundled. */

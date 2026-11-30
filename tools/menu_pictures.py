@@ -53,30 +53,36 @@ COMMON = {
     "menu_show_restart_retroarch": "false",
 }
 
-XMB_COLOURS = 22
-XMB_ICONS = 12
-OZONE_COLOURS = 15
-# No picture for these. XMB's "Wallpaper" colour and "Custom" icons show files of the user's
-# own. Ozone's two newest colours are newer than the RetroArch this was last run with (1.18).
-# And that RetroArch, on a desktop, drew no icons at all for the FlatUX, Systematic and
-# Retrosystem sets, so a capture of them would show something a handheld does not.
-NO_PICTURE = {
-    "xmb-colour-10", "xmb-icons-6", "ozone-colour-13", "ozone-colour-14",
-    "xmb-icons-2", "xmb-icons-4", "xmb-icons-7",
-}
+# The numbers below are the ones RetroArch 1.18 uses, because that is the version this was
+# last run with, and a picture is saved under the number current RetroArch (1.19 and later)
+# uses for the same thing. They differ for the icon sets: 1.18 still had two sets that were
+# later removed, and did not yet have FlatUX. Run this with another version and the numbers
+# have to be checked against that version's menu/menu_defines.h first.
+MADE_FOR = "1.18"
+
+# XMB colours 0 to 19 are numbered the same in both. 10 is "Wallpaper", a picture of the
+# user's own, and 20 and 21 (the two greys) are newer than 1.18, so those have no picture.
+XMB_COLOURS = [n for n in range(20) if n != 10]
+
+# Icon sets, as the number current RetroArch uses and the number 1.18 uses. FlatUX (2) is
+# newer than 1.18 and Custom (6) shows the user's own files, so those have no picture.
+XMB_ICONS = {0: 0, 1: 1, 3: 3, 4: 5, 5: 6, 7: 8, 8: 9, 9: 10, 10: 11, 11: 12}
+
+# Ozone colours 0 to 12 are numbered the same in both. 13 and 14 are newer than 1.18.
+OZONE_COLOURS = range(13)
 
 
 def wanted():
     shots = {"menu-" + driver: {"menu_driver": driver} for driver in ("xmb", "ozone", "rgui", "glui")}
     # RGUI only fills the screen when RetroArch has the whole screen.
     shots["menu-rgui"]["video_fullscreen"] = "true"
-    for n in range(XMB_COLOURS):
+    for n in XMB_COLOURS:
         shots["xmb-colour-%d" % n] = {"menu_driver": "xmb", "xmb_menu_color_theme": str(n)}
-    for n in range(XMB_ICONS):
-        shots["xmb-icons-%d" % n] = {"menu_driver": "xmb", "xmb_theme": str(n)}
-    for n in range(OZONE_COLOURS):
+    for now, then in XMB_ICONS.items():
+        shots["xmb-icons-%d" % now] = {"menu_driver": "xmb", "xmb_theme": str(then)}
+    for n in OZONE_COLOURS:
         shots["ozone-colour-%d" % n] = {"menu_driver": "ozone", "ozone_menu_color_theme": str(n)}
-    return {name: settings for name, settings in shots.items() if name not in NO_PICTURE}
+    return shots
 
 
 def capture(name, settings, assets):
@@ -106,6 +112,9 @@ def capture(name, settings, assets):
 def main():
     if len(sys.argv) < 2:
         sys.exit(__doc__)
+    version = subprocess.run(["retroarch", "--version"], capture_output=True, text=True)
+    if ("Version: " + MADE_FOR) not in version.stdout + version.stderr:
+        sys.exit("This expects RetroArch %s: its numbers for colours and icon sets are the ones used here." % MADE_FOR)
     assets = os.path.abspath(sys.argv[1])
     only = set(sys.argv[2:])
     shots = {name: s for name, s in wanted().items() if not only or name in only}

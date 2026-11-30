@@ -184,15 +184,22 @@ object RetroArchLook {
 
     /**
      * The name of the bundled picture of RetroArch's menu with this row's value, or null when
-     * there is none. They are RetroArch's own menus, captured by tools/menu_pictures.py.
+     * there is none. rows: the rows on screen with it, so the style can follow its colour. They are RetroArch's own menus, captured by tools/menu_pictures.py.
      */
-    fun picture(row: PickRow): String? = when (row.key) {
-        DRIVER -> "menu-${row.value}"
-        "xmb_menu_color_theme" -> "xmb-colour-${row.value}"
-        "xmb_theme" -> "xmb-icons-${row.value}"
-        "ozone_menu_color_theme" -> "ozone-colour-${row.value}"
-        else -> null
-    }?.takeIf { it in pictures() }
+    fun picture(row: PickRow, rows: List<PickRow> = emptyList()): String? {
+        if (row.key == DRIVER) {
+            // The style is shown in the colour it has now, when there is a picture of that.
+            val colour = rows.firstOrNull { it.key == "xmb_menu_color_theme" || it.key == "ozone_menu_color_theme" }
+            colour?.let { picture(it) }?.let { return it }
+        }
+        return when (row.key) {
+            DRIVER -> "menu-${row.value}"
+            "xmb_menu_color_theme" -> "xmb-colour-${row.value}"
+            "xmb_theme" -> "xmb-icons-${row.value}"
+            "ozone_menu_color_theme" -> "ozone-colour-${row.value}"
+            else -> null
+        }?.takeIf { it in pictures() }
+    }
 
     /**
      * The values that have no picture: XMB's Wallpaper colour and Custom icons show files of

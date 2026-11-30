@@ -731,7 +731,7 @@ fun LoadoutApp(catalog: Catalog, resumeCount: Int, crashReport: String?, onCrash
                     else -> RetroArchLook.changes(values, raPicks)
                 }
                 val menuSide: @Composable (PickRow) -> Unit = { row ->
-                    MenuSide(RetroArchLook.picture(row)?.let { menuPicture(it) }, "${row.title}: ${row.titleOf(row.value)}")
+                    MenuSide(RetroArchLook.picture(row, rows)?.let { menuPicture(it) }, "${row.title}: ${row.titleOf(row.value)}")
                 }
                 PickerScreen(
                     title = if (hotkeys) "RetroArch hotkeys" else "RetroArch menu look",

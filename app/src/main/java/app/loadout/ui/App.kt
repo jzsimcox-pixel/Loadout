@@ -603,7 +603,14 @@ fun LoadoutApp(catalog: Catalog, resumeCount: Int, crashReport: String?, onCrash
         Screen.Updates -> {
             val emulators = catalog.systems.filter { it.id in chosen }.map { chosenEmulator(it) }
             // Coming back from Android's install prompt counts as a resume, which rechecks.
-            LaunchedEffect(updatesReload, resumeCount) {
+            // How many emulators are at rest. It changes each time a check or an install finishes,
+            // which is when the list has to be read again: Android reports an install as done a
+            // moment after its prompt closes.
+            val settled = emulators.count {
+                val state = InstallManager.states[it.name]
+                state?.busy != true && state != InstallState.WaitingForApproval
+            }
+            LaunchedEffect(updatesReload, resumeCount, settled) {
                 InstallManager.permissionGranted(context, emulators)
                 updatesView = withContext(Dispatchers.IO) { Updates.load(context, emulators) }
             }

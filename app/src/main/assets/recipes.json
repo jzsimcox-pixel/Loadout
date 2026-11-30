@@ -676,7 +676,9 @@
         "source": {
           "type": "direct",
           "url": "https://dolphin-emu.org/download/",
-          "find": "https://dl\\.dolphin-emu\\.org/releases/[0-9a-z]+/dolphin-[0-9a-z]+\\.apk"
+          "tags": "dolphin-emu/dolphin",
+          "tagMatch": "^[0-9]{4}[a-z]?$",
+          "apk": "https://dl.dolphin-emu.org/releases/{tag}/dolphin-{tag}.apk"
         }
       },
       "alternates": [],
@@ -707,7 +709,9 @@
         "source": {
           "type": "direct",
           "url": "https://dolphin-emu.org/download/",
-          "find": "https://dl\\.dolphin-emu\\.org/releases/[0-9a-z]+/dolphin-[0-9a-z]+\\.apk"
+          "tags": "dolphin-emu/dolphin",
+          "tagMatch": "^[0-9]{4}[a-z]?$",
+          "apk": "https://dl.dolphin-emu.org/releases/{tag}/dolphin-{tag}.apk"
         }
       },
       "alternates": [],

@@ -213,7 +213,7 @@ object InstallManager {
             val (fileName, address, marker) = if (source.type == "direct") {
                 val link = DirectSource.resolve(source) { Net.getText(it, "text/html,*/*") }
                 // A fixed address says nothing about the version, so the server's own fingerprint stands in.
-                val mark = if (source.apk.isNotBlank()) runCatching { Net.fingerprint(link) }.getOrNull() else link
+                val mark = if (DirectSource.addressNamesVersion(source)) link else runCatching { Net.fingerprint(link) }.getOrNull()
                 Triple(DirectSource.fileName(link), link, mark)
             } else {
                 val release = GitHubReleases.parse(Net.getText(GitHubReleases.latestUrl(source)))

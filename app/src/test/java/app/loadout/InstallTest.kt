@@ -156,13 +156,17 @@ class SourceTest {
             "https://buildbot.libretro.com/stable/1.22.2/android/RetroArch_aarch64.apk",
             app.loadout.install.DirectSource.resolve(source("nes")) { retroarch },
         )
-        val dolphin = """<a href="https://dl.dolphin-emu.org/builds/16/67/dolphin-master-2609-329.apk">dev</a>
-            <a href="https://dl.dolphin-emu.org/releases/2609b/dolphin-2609b.apk">new</a>
-            <a href="https://dl.dolphin-emu.org/releases/2609a/dolphin-2609a.apk">old</a>"""
-        assertEquals(
-            "https://dl.dolphin-emu.org/releases/2609b/dolphin-2609b.apk",
-            app.loadout.install.DirectSource.resolve(source("gc")) { dolphin },
-        )
+        // Dolphin's page turns apps away, so the newest release name is read from its GitHub tags.
+        val tags = """[{"name":"2609","commit":{}},{"name":"2609b"},{"name":"5.0-rc"},{"name":"2609a"},{"name":"2512"}]"""
+        var asked = ""
+        val dolphin = app.loadout.install.DirectSource.resolve(source("gc")) {
+            asked = it
+            tags
+        }
+        assertEquals("https://dl.dolphin-emu.org/releases/2609b/dolphin-2609b.apk", dolphin)
+        assertEquals("https://api.github.com/repos/dolphin-emu/dolphin/tags?per_page=100", asked)
+        assertTrue(app.loadout.install.DirectSource.addressNamesVersion(source("gc")))
+        assertTrue(!app.loadout.install.DirectSource.addressNamesVersion(source("psx")))
         // A link written without the site's name is completed from the page's own address.
         val ppsspp = """<a href="/files/1_20_4/ppsspp_vr.apk">vr</a><a href="/files/1_20_4/ppsspp.apk">apk</a>"""
         val found = app.loadout.install.DirectSource.resolve(source("psp")) { ppsspp }

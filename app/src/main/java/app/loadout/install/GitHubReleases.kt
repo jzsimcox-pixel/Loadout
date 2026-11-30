@@ -71,11 +71,24 @@ object DirectSource {
      * off the download page, where the newest build is listed first.
      */
     fun resolve(source: Source, fetchPage: (String) -> String): String {
+        if (source.tags.isNotBlank()) {
+            val wanted = Regex(source.tagMatch.ifBlank { ".+" })
+            // Release names such as 2609b sort in the order they were published.
+            val newest = Regex("\"name\"\\s*:\\s*\"([^\"]+)\"").findAll(fetchPage(tagsUrl(source.tags)))
+                .map { it.groupValues[1] }.filter { wanted.matches(it) }.maxOrNull()
+                ?: throw IllegalStateException("${source.tags} lists no release Loadout recognises.")
+            return source.apk.replace("{tag}", newest)
+        }
         if (source.apk.isNotBlank()) return source.apk
         val match = Regex(source.find).find(fetchPage(source.url))?.value
             ?: throw IllegalStateException("The official download page no longer lists an Android file Loadout recognises.")
         return java.net.URL(java.net.URL(source.url), match).toString()
     }
+
+    fun tagsUrl(repo: String): String = "https://api.github.com/repos/$repo/tags?per_page=100"
+
+    /** True when the address itself names the version, so it can stand for the release. */
+    fun addressNamesVersion(source: Source): Boolean = source.apk.isBlank() || source.tags.isNotBlank()
 
     fun fileName(address: String): String =
         address.substringBefore('?').substringAfterLast('/').ifBlank { "download.apk" }

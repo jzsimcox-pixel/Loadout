@@ -48,7 +48,7 @@ object Updates {
      */
     fun latest(source: Source, fetchText: (String, String) -> String, fingerprint: (String) -> String?): String =
         when {
-            source.type == "direct" && source.apk.isNotBlank() ->
+            source.type == "direct" && !DirectSource.addressNamesVersion(source) ->
                 fingerprint(source.apk) ?: throw IllegalStateException("The server doesn't say when the file last changed.")
             source.type == "direct" -> DirectSource.resolve(source) { fetchText(it, "text/html,*/*") }
             else -> GitHubReleases.parse(fetchText(GitHubReleases.latestUrl(source), "application/vnd.github+json")).tag

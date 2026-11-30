@@ -20,6 +20,8 @@ data class AssetRule(
  * type "gitea": the same, from a Gitea or Forgejo server at host.
  * type "direct": the project publishes its APK on its own site. Either apk is the file's fixed
  *   address, or find is a regular expression whose first match on the page at url is the file.
+ *   When tags names a GitHub project, apk holds {tag} and is filled in with that project's
+ *   newest tag matching tagMatch, for a site that will not let an app read its download page.
  * type "page": Loadout cannot download it itself and opens url, the official download page.
  * url may also be set on the other types, as a page to fall back to when a download fails.
  */
@@ -32,6 +34,8 @@ data class Source(
     val assets: List<AssetRule> = emptyList(),
     val find: String = "",
     val apk: String = "",
+    val tags: String = "",
+    val tagMatch: String = "",
 ) {
     val downloadable: Boolean
         get() = when (type) {

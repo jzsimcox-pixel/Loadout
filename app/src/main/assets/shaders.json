@@ -1,0 +1,130 @@
+{
+  "version": 1,
+  "shaders": [
+    {
+      "id": "zfast-crt",
+      "title": "zFast CRT",
+      "group": "CRT",
+      "path": "crt/zfast-crt.slangp",
+      "look": "crt",
+      "note": "Light scanlines and a faint grille. Very fast."
+    },
+    {
+      "id": "crt-easymode",
+      "title": "CRT Easymode",
+      "group": "CRT",
+      "path": "crt/crt-easymode.slangp",
+      "look": "crt",
+      "note": "A flat, bright TV picture."
+    },
+    {
+      "id": "crt-geom",
+      "title": "CRT Geom",
+      "group": "CRT",
+      "path": "crt/crt-geom.slangp",
+      "look": "crt-curved",
+      "note": "A curved tube with rounded corners."
+    },
+    {
+      "id": "trinitron",
+      "title": "Trinitron",
+      "group": "CRT",
+      "path": "crt/crt-gdv-mini-ultra-trinitron.slangp",
+      "look": "crt",
+      "note": "A sharp flat tube with a fine grille.",
+      "params": {
+        "warpY": "0.000000"
+      }
+    },
+    {
+      "id": "crt-royale",
+      "title": "CRT Royale",
+      "group": "CRT",
+      "path": "crt/crt-royale.slangp",
+      "look": "crt-curved",
+      "note": "The most detailed tube, and the heaviest to run."
+    },
+    {
+      "id": "lcd-grid",
+      "title": "LCD grid",
+      "group": "Handheld",
+      "path": "handheld/lcd-grid-v2.slangp",
+      "look": "lcd",
+      "note": "A handheld screen's pixel grid, in colour."
+    },
+    {
+      "id": "lcd3x",
+      "title": "LCD 3x",
+      "group": "Handheld",
+      "path": "handheld/lcd3x.slangp",
+      "look": "lcd",
+      "note": "A lighter pixel grid."
+    },
+    {
+      "id": "gameboy",
+      "title": "Game Boy",
+      "group": "Handheld",
+      "path": "handheld/gameboy.slangp",
+      "look": "dmg",
+      "note": "The original's green dot-matrix screen."
+    },
+    {
+      "id": "gameboy-pocket",
+      "title": "Game Boy Pocket",
+      "group": "Handheld",
+      "path": "handheld/gameboy-pocket.slangp",
+      "look": "pocket",
+      "note": "The Pocket's grey dot-matrix screen."
+    },
+    {
+      "id": "gba-dot-matrix",
+      "title": "GBA dot matrix",
+      "group": "Handheld",
+      "path": "handheld/gameboy-advance-dot-matrix.slangp",
+      "look": "lcd",
+      "note": "The Game Boy Advance's screen."
+    },
+    {
+      "id": "scanlines",
+      "title": "Scanlines",
+      "group": "Clean",
+      "path": "scanlines/scanline.slangp",
+      "look": "scanlines",
+      "note": "Plain dark lines between rows, nothing else."
+    },
+    {
+      "id": "sharp",
+      "title": "Sharp pixels",
+      "group": "Clean",
+      "path": "pixel-art-scaling/sharp-bilinear-2x-prescale.slangp",
+      "look": "sharp",
+      "note": "Crisp square pixels with no shimmer when scaled."
+    }
+  ],
+  "cores": {
+    "Nestopia": "Nintendo",
+    "Mesen": "Nintendo",
+    "FCEUmm": "Nintendo",
+    "Snes9x": "Super Nintendo",
+    "bsnes": "Super Nintendo",
+    "Genesis Plus GX": "Genesis, Master System, Game Gear, Sega CD",
+    "PicoDrive": "Genesis and 32X",
+    "Gambatte": "Game Boy and Game Boy Color",
+    "SameBoy": "Game Boy and Game Boy Color",
+    "mGBA": "Game Boy Advance",
+    "SwanStation": "PlayStation",
+    "Beetle PSX HW": "PlayStation",
+    "PCSX-ReARMed": "PlayStation",
+    "Mupen64Plus-Next": "Nintendo 64",
+    "ParaLLEl N64": "Nintendo 64",
+    "Flycast": "Dreamcast",
+    "YabaSanshiro": "Saturn",
+    "Beetle Saturn": "Saturn",
+    "FinalBurn Neo": "Arcade and Neo Geo",
+    "MAME": "Arcade",
+    "Beetle PCE Fast": "TurboGrafx-16",
+    "melonDS DS": "Nintendo DS",
+    "DeSmuME": "Nintendo DS",
+    "PPSSPP": "PSP"
+  }
+}

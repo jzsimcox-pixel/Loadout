@@ -57,8 +57,6 @@ object SettingsHookup {
         }
         val internal = Environment.getExternalStorageDirectory().path
         val factor = if (manifest.tunedHeight > 0) screenHeight(context).toDouble() / manifest.tunedHeight else 1.0
-        val shader = Prefs.loadOption(context, "shader") == "on"
-        val extras = if (shader) setOf("shader") else emptySet()
         val closedDoor = if (reconnect(context)) DebugLink.door(context) else null
         val emulators = catalog.systems.flatMap { listOf(it.emulator) + it.alternates }
 
@@ -80,17 +78,12 @@ object SettingsHookup {
                     Prefs.loadEmulatorBios(context, name)?.let { "PS2_BIOS_FILE" to it },
                 )
                 // On a screen of another height, the resolution settings are scaled to match it.
-                SettingsPlanner.plan(name, templates, values, closedDoor, extras) { path ->
+                SettingsPlanner.plan(name, templates, values, closedDoor) { path ->
                     val names = templates.resolution.filter { it.file == path }.map { it.key.substringAfterLast('/') }
                     asset(context, path)?.let { text ->
                         var fitted = ResolutionFit.apply(text, names, factor, keepPoint = path.endsWith(".json"))
-                        // Hotkeys and the menu's look are chosen on their own screens, so they are left alone here.
+                        // Hotkeys, the menu's look and shaders are chosen on their own screens, so they are left alone here.
                         fitted = TemplateOptions.drop(fitted, templates.hotkeys.filter { it.file == path }.map { it.key })
-                        if (shader) {
-                            for (change in templates.shaderOn.filter { it.file == path }) {
-                                fitted = TemplateOptions.set(fitted, change.key, change.value)
-                            }
-                        }
                         fitted
                     }
                 }

@@ -54,7 +54,7 @@ enum class Section(val title: String) {
     BACKUP("Back up"),
     DRIVERS("Drivers"),
     UPDATES("Updates"),
-    OPTIONS("Options"),
+    RETROARCH("RetroArch"),
 }
 
 /** Loadout's mark, the same drawing as the app icon, on a small tile. */
@@ -160,11 +160,10 @@ private fun SectionIcon(section: Section, color: Color, size: Dp = 18.dp) {
                 stroke(0.86f, 0.12f, 0.86f, 0.40f)
                 stroke(0.86f, 0.40f, 0.58f, 0.40f)
             }
-            Section.OPTIONS -> {
-                box(0.08f, 0.14f, 0.84f, 0.28f, 0.14f)
-                dot(0.70f, 0.28f, 0.08f)
-                box(0.08f, 0.58f, 0.84f, 0.28f, 0.14f)
-                dot(0.30f, 0.72f, 0.08f)
+            Section.RETROARCH -> {
+                // A D-pad.
+                box(0.36f, 0.08f, 0.28f, 0.84f, 0.06f)
+                box(0.08f, 0.36f, 0.84f, 0.28f, 0.06f)
             }
         }
     }

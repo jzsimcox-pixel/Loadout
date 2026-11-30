@@ -49,6 +49,7 @@ import app.loadout.install.RestoreView
 import app.loadout.install.RetroArchHookup
 import app.loadout.install.RetroArchView
 import app.loadout.install.SettingsHookup
+import app.loadout.install.ShaderSetup
 import app.loadout.install.SettingsView
 import app.loadout.install.Updates
 import app.loadout.install.UpdatesView
@@ -63,6 +64,7 @@ import app.loadout.storage.RestorePlanner
 import app.loadout.storage.RetroArchHotkeys
 import app.loadout.storage.RetroArchLook
 import app.loadout.storage.SetupFile
+import app.loadout.storage.ShaderPresets
 import app.loadout.storage.SetupFiles
 import app.loadout.storage.Storage
 import app.loadout.storage.VolumeScan
@@ -85,6 +87,7 @@ private sealed interface Screen {
     data object Backup : Screen
     data object Hotkeys : Screen
     data object Look : Screen
+    data object Shaders : Screen
     data class Restore(val backup: FoundBackup) : Screen
     data object Link : Screen
 }
@@ -135,7 +138,7 @@ fun LoadoutApp(catalog: Catalog, resumeCount: Int, crashReport: String?, onCrash
     var toolsMessage by remember { mutableStateOf<String?>(null) }
     var toolsReload by remember { mutableIntStateOf(0) }
     var savedSetups by remember { mutableStateOf<List<Pair<File, SetupFile>>>(emptyList()) }
-    var shaderOn by remember { mutableStateOf(Prefs.loadOption(context, "shader") == "on") }
+    var shaderSetup by remember { mutableStateOf<ShaderSetup?>(null) }
     var raView by remember { mutableStateOf<RetroArchView>(RetroArchView.Loading) }
     var raMessage by remember { mutableStateOf<String?>(null) }
     var raReload by remember { mutableIntStateOf(0) }
@@ -264,7 +267,7 @@ fun LoadoutApp(catalog: Catalog, resumeCount: Int, crashReport: String?, onCrash
                 restoreReload += 1
                 screen = origin
             }
-            Screen.Hotkeys, Screen.Look -> {
+            Screen.Hotkeys, Screen.Look, Screen.Shaders -> {
                 raView = RetroArchView.Loading
                 raMessage = null
                 raReload += 1
@@ -287,7 +290,7 @@ fun LoadoutApp(catalog: Catalog, resumeCount: Int, crashReport: String?, onCrash
         screen = Screen.Link
     }
 
-    /** Opens the hotkeys or the menu look screen, starting from what RetroArch has now. */
+    /** Opens one of RetroArch's screens, starting from what RetroArch has now. */
     fun openRetroArch(target: Screen) {
         raView = RetroArchView.Loading
         raMessage = null
@@ -319,7 +322,7 @@ fun LoadoutApp(catalog: Catalog, resumeCount: Int, crashReport: String?, onCrash
             openBackup()
             return@BackHandler
         }
-        if (current == Screen.Hotkeys || current == Screen.Look) {
+        if (current == Screen.Hotkeys || current == Screen.Look || current == Screen.Shaders) {
             leaveRetroArch()
             return@BackHandler
         }
@@ -349,10 +352,10 @@ fun LoadoutApp(catalog: Catalog, resumeCount: Int, crashReport: String?, onCrash
         Screen.Backup, is Screen.Restore -> Section.BACKUP
         Screen.Drivers -> Section.DRIVERS
         Screen.Updates -> Section.UPDATES
-        Screen.Tools, Screen.Hotkeys, Screen.Look -> Section.OPTIONS
+        Screen.Tools, Screen.Hotkeys, Screen.Look, Screen.Shaders -> Section.RETROARCH
         Screen.Link -> when (linkReturn) {
             Screen.Settings -> Section.SETTINGS
-            Screen.Hotkeys, Screen.Look -> Section.OPTIONS
+            Screen.Hotkeys, Screen.Look, Screen.Shaders -> Section.RETROARCH
             else -> Section.BACKUP
         }
     }
@@ -362,7 +365,7 @@ fun LoadoutApp(catalog: Catalog, resumeCount: Int, crashReport: String?, onCrash
         if (backupWorking != null || section == sectionOf(screen)) return
         // These screens may hold the wireless debugging connection, which is closed on leaving.
         if (screen == Screen.Settings || screen == Screen.Bios || screen == Screen.Backup || screen is Screen.Restore ||
-            screen == Screen.Hotkeys || screen == Screen.Look
+            screen == Screen.Hotkeys || screen == Screen.Look || screen == Screen.Shaders
         ) {
             scope.launch(Dispatchers.IO) { DebugLink.finish(context) }
         }
@@ -401,7 +404,7 @@ fun LoadoutApp(catalog: Catalog, resumeCount: Int, crashReport: String?, onCrash
                 updatesView = UpdatesView.Loading
                 screen = Screen.Updates
             }
-            Section.OPTIONS -> {
+            Section.RETROARCH -> {
                 toolsMessage = null
                 screen = Screen.Tools
             }
@@ -598,71 +601,89 @@ fun LoadoutApp(catalog: Catalog, resumeCount: Int, crashReport: String?, onCrash
             }
 
             Screen.Tools -> {
-                LaunchedEffect(toolsReload, volume) {
-                    savedSetups = withContext(Dispatchers.IO) { SetupFiles.find(Storage.volumeRoots(context)) }
-                }
-                val mine = savedSetups.firstOrNull { it.second.profile == device.profileId }?.second
                 val steps = listOf<Triple<String, String, () -> Unit>>(
-                    Triple("RetroArch hotkeys", "choose a button for each action") { openRetroArch(Screen.Hotkeys) },
-                    Triple("RetroArch menu look", "its style, colours and icons") { openRetroArch(Screen.Look) },
-                    Triple(
-                        "RetroArch CRT shader",
-                        if (shaderOn) "on · A to turn off" else "off · A to turn on",
-                    ) {
-                        shaderOn = !shaderOn
-                        Prefs.saveOption(context, "shader", if (shaderOn) "on" else "off")
-                        toolsMessage = if (shaderOn) {
-                            "CRT shader on. RetroArch needs its slang shaders first: Main Menu, Online Updater, Update Slang Shaders. Then open Emulator settings to apply."
-                        } else {
-                            "CRT shader off. Open Emulator settings to apply."
-                        }
-                    },
-                    Triple(
-                        "Save this setup",
-                        if (mine != null) "saved ${mine.savedOn} · A to save again" else "write it to the card for another device",
-                    ) {
-                        val root = volume?.root ?: Environment.getExternalStorageDirectory()
-                        val setup = SetupFile(
-                            device = device.displayName,
-                            profile = device.profileId,
-                            savedOn = java.time.LocalDate.now().toString(),
-                            systems = catalog.systems.filter { it.id in chosen }.map { it.id },
-                            emulators = catalog.systems.filter { it.id in chosen }.associate { it.id to chosenEmulator(it).name },
-                            options = mapOf("shader" to if (shaderOn) "on" else "off"),
-                        )
-                        scope.launch {
-                            toolsMessage = withContext(Dispatchers.IO) {
-                                try {
-                                    "Saved to ${SetupFiles.write(root, setup).path}. Games, saves and settings files are not in it."
-                                } catch (_: Exception) {
-                                    "Loadout couldn't write to ${root.path}. The card may be read-only."
-                                }
-                            }
-                            toolsReload += 1
-                        }
-                    },
-                ) + savedSetups.filter { it.second.profile != device.profileId }.map { (_, setup) ->
-                    Triple<String, String, () -> Unit>(
-                        "Use the ${setup.device} setup",
-                        "${setup.systems.size} systems · saved ${setup.savedOn}",
-                    ) {
-                        val next = setup.systems.filter { catalog.byId(it) != null }.toSet()
-                        selected = next
-                        Prefs.saveSelection(context, next)
-                        for ((id, name) in setup.emulators) {
-                            val recipe = catalog.byId(id) ?: continue
-                            if ((listOf(recipe.emulator) + recipe.alternates).none { it.name == name }) continue
-                            choices[id] = name
-                            Prefs.saveEmulatorChoice(context, id, name)
-                        }
-                        setup.options["shader"]?.let {
-                            shaderOn = it == "on"
-                            Prefs.saveOption(context, "shader", it)
-                        }
-                        toolsMessage = "Now using the ${setup.device} setup: ${next.size} systems. Go back to Your setup to install what's missing."
+                    Triple("Hotkeys", "choose a button for each action") { openRetroArch(Screen.Hotkeys) },
+                    Triple("Menu look", "its style, colours and icons") { openRetroArch(Screen.Look) },
+                    Triple("Shaders", "a TV or handheld-screen look, for every core or just one") { openRetroArch(Screen.Shaders) },
+                )
+                ToolsScreen(
+                    title = "RetroArch",
+                    intro = "Each of these reads RetroArch's own settings, shows what it would change, and writes only that.",
+                    tools = steps,
+                    message = toolsMessage,
+                    onBack = { screen = Screen.Review },
+                )
+            }
+
+            Screen.Shaders -> {
+                LaunchedEffect(raReload, resumeCount) {
+                    val (view, setup) = withContext(Dispatchers.IO) {
+                        val view = RetroArchHookup.load(context, catalog)
+                        view to (view as? RetroArchView.Ready)?.let { RetroArchHookup.shaderSetup(context, it) }
                     }
+                    raView = view
+                    shaderSetup = setup
                 }
-                ToolsScreen(tools = steps, message = toolsMessage, onBack = { screen = Screen.Review })
+                val ready = raView as? RetroArchView.Ready
+                val setup = shaderSetup
+                // Reading the presets looks at a few small files, so it is only done when something changed.
+                val rows = remember(raView, setup, raPicks) {
+                    if (ready != null && setup != null) ShaderPresets.rows(setup.configDir, setup.catalog, raPicks) else emptyList()
+                }
+                val changes = remember(raView, setup, raPicks) {
+                    if (ready != null && setup != null) ShaderPresets.changes(setup.configDir, setup.catalog, raPicks) else emptyMap()
+                }
+                PickerScreen(
+                    title = "RetroArch shaders",
+                    intro = "RetroArch needs its shaders downloaded first: Main Menu, Online Updater, Update Slang Shaders. " +
+                        "Close RetroArch before applying. Press A on a row to choose.",
+                    view = raView,
+                    rows = rows,
+                    changes = changes.size,
+                    message = raMessage,
+                    extra = null,
+                    onPick = { key, value ->
+                        raPicks = raPicks + (key to value)
+                        raMessage = null
+                    },
+                    onApply = {
+                        if (ready != null && setup != null) {
+                            scope.launch {
+                                raMessage = withContext(Dispatchers.IO) {
+                                    // RetroArch only loads a preset by itself with both of these switched on.
+                                    val wanted = mapOf("video_shader_enable" to "true", "auto_shaders_enable" to "true")
+                                    val switchedOn = changes.values.none { it != ShaderPresets.NONE } || RetroArchHookup.apply(ready, wanted)
+                                    if (!switchedOn) {
+                                        "Nothing was written: RetroArch's settings changed while this screen was open. Close RetroArch and try again."
+                                    } else {
+                                        val failed = ShaderPresets.apply(setup.configDir, setup.shaderDir, setup.catalog, changes)
+                                        if (failed.isEmpty()) {
+                                            "Done. ${changes.size} written. A preset that was there before is kept beside it as .loadout-backup."
+                                        } else {
+                                            "${changes.size - failed.size} written, ${failed.size} could not be. RetroArch's settings folder may be closed to Loadout."
+                                        }
+                                    }
+                                }
+                                raPicks = emptyMap()
+                                raReload += 1
+                            }
+                        }
+                    },
+                    onSetUpLink = { openLinkGuide(current) },
+                    onBack = { leaveRetroArch() },
+                    side = { row ->
+                        val option = setup?.catalog?.byId(row.value)
+                        ShaderSide(
+                            look = option?.look ?: "plain",
+                            title = row.titleOf(row.value),
+                            note = when (row.value) {
+                                ShaderPresets.NONE -> "No shader: the picture as the core draws it."
+                                ShaderPresets.OWN -> "A preset you made yourself. Loadout leaves it alone."
+                                else -> option?.note.orEmpty()
+                            },
+                        )
+                    },
+                )
             }
 
             Screen.Hotkeys, Screen.Look -> {
@@ -830,6 +851,53 @@ fun LoadoutApp(catalog: Catalog, resumeCount: Int, crashReport: String?, onCrash
             }
 
             Screen.Backup -> {
+                LaunchedEffect(toolsReload, volume) {
+                    savedSetups = withContext(Dispatchers.IO) { SetupFiles.find(Storage.volumeRoots(context)) }
+                }
+                val mine = savedSetups.firstOrNull { it.second.profile == device.profileId }?.second
+                // A setup is the list of systems and emulator choices, saved for another device to take up.
+                val saveRows = listOf<Triple<String, String, () -> Unit>>(
+                    Triple(
+                        "Save this setup",
+                        if (mine != null) "saved ${mine.savedOn} · A to save again" else "write it to the card for another device",
+                    ) {
+                        val root = volume?.root ?: Environment.getExternalStorageDirectory()
+                        val setup = SetupFile(
+                            device = device.displayName,
+                            profile = device.profileId,
+                            savedOn = java.time.LocalDate.now().toString(),
+                            systems = catalog.systems.filter { it.id in chosen }.map { it.id },
+                            emulators = catalog.systems.filter { it.id in chosen }.associate { it.id to chosenEmulator(it).name },
+                        )
+                        scope.launch {
+                            backupMessage = withContext(Dispatchers.IO) {
+                                try {
+                                    "Saved to ${SetupFiles.write(root, setup).path}. Games, saves and settings files are not in it."
+                                } catch (_: Exception) {
+                                    "Loadout couldn't write to ${root.path}. The card may be read-only."
+                                }
+                            }
+                            toolsReload += 1
+                        }
+                    },
+                )
+                val useRows = savedSetups.filter { it.second.profile != device.profileId }.map { (_, setup) ->
+                    Triple<String, String, () -> Unit>(
+                        "Use the ${setup.device} setup",
+                        "${setup.systems.size} systems · saved ${setup.savedOn}",
+                    ) {
+                        val next = setup.systems.filter { catalog.byId(it) != null }.toSet()
+                        selected = next
+                        Prefs.saveSelection(context, next)
+                        for ((id, name) in setup.emulators) {
+                            val recipe = catalog.byId(id) ?: continue
+                            if ((listOf(recipe.emulator) + recipe.alternates).none { it.name == name }) continue
+                            choices[id] = name
+                            Prefs.saveEmulatorChoice(context, id, name)
+                        }
+                        backupMessage = "Now using the ${setup.device} setup: ${next.size} systems. Go back to Your setup to install what's missing."
+                    }
+                }
                 LaunchedEffect(backupReload, resumeCount) {
                     // Coming back from another app must not restart the list while a copy is running.
                     if (backupWorking == null) backupView = withContext(Dispatchers.IO) { BackupHookup.load(context, catalog) }
@@ -891,6 +959,8 @@ fun LoadoutApp(catalog: Catalog, resumeCount: Int, crashReport: String?, onCrash
                         screen = Screen.Restore(backup)
                     },
                     onSetUpLink = { openLinkGuide(Screen.Backup) },
+                    saveRows = saveRows,
+                    useRows = useRows,
                     onBack = { leaveSettings() },
                 )
             }

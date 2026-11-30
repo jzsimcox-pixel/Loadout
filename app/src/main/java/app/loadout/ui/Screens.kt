@@ -1089,9 +1089,9 @@ fun SettingsScreen(
 
 // ---------------------------------------------------------------- Setup tools
 
-/** The list of things Loadout can set up once the emulators are installed. */
+/** A short menu: a title, a line of introduction, and rows that each open something or do something. */
 @Composable
-fun ToolsScreen(tools: List<Triple<String, String, () -> Unit>>, message: String?, onBack: () -> Unit) {
+fun ToolsScreen(title: String, intro: String, tools: List<Triple<String, String, () -> Unit>>, message: String?, onBack: () -> Unit) {
     val firstFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) { requestFocusSafely(firstFocus) }
     Column(
@@ -1101,10 +1101,9 @@ fun ToolsScreen(tools: List<Triple<String, String, () -> Unit>>, message: String
             .padding(ScreenPadding),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        TopBar("Options", "")
+        TopBar(title, "")
         Label(
-            message
-                ?: "Choices that shape what the other screens do, and a way to carry this setup to another device.",
+            message ?: intro,
             size = 13.sp,
             color = if (message != null) Palette.Text else Palette.Muted,
         )

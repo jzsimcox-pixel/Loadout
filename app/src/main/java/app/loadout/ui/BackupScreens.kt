@@ -117,6 +117,28 @@ private fun TickRow(
     }
 }
 
+/** A card of rows that each do one thing, such as saving this device's setup. focus: given to the first row. */
+@Composable
+private fun SetupRows(rows: List<Triple<String, String, () -> Unit>>, enabled: Boolean, focus: FocusRequester?) {
+    if (rows.isEmpty()) return
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(Palette.Surface)
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+    ) {
+        rows.forEachIndexed { index, (name, value, run) ->
+            SetupRow(
+                name = name,
+                value = value,
+                onClick = { if (enabled) run() },
+                modifier = if (index == 0 && focus != null) Modifier.focusRequester(focus) else Modifier,
+            )
+        }
+    }
+}
+
 private fun kindDetail(kind: BackupKind, parts: Int, onCard: Boolean): String = when (kind) {
     BackupKind.SAVES -> "Your progress in every game"
     BackupKind.STATES -> plural(parts, "emulator", "emulators")
@@ -129,6 +151,8 @@ private fun kindDetail(kind: BackupKind, parts: Int, onCard: Boolean): String = 
  * place: which of the view's places the backup goes to. off: the kinds left out.
  * offParts: single emulators (or BIOS files) left out of a kind that is otherwise included.
  * working: what a running backup is doing, when one is running.
+ * saveRows, useRows: rows for saving this device's list of systems, and for taking up one
+ *   saved by another device. They sit under the Back up and the Restore tab.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -146,6 +170,8 @@ fun BackupScreen(
     onRestore: (FoundBackup) -> Unit,
     onSetUpLink: () -> Unit,
     onBack: () -> Unit,
+    saveRows: List<Triple<String, String, () -> Unit>> = emptyList(),
+    useRows: List<Triple<String, String, () -> Unit>> = emptyList(),
 ) {
     val ready = view as? BackupView.Ready
     val target = ready?.places?.getOrNull(place)
@@ -163,7 +189,7 @@ fun BackupScreen(
     var opened by remember { mutableStateOf(emptySet<String>()) }
     val firstFocus = remember { FocusRequester() }
     LaunchedEffect(view, tab) { requestFocusSafely(firstFocus) }
-    val nothingToFocus = ready == null || (tab == 0 && groups.isEmpty()) || (tab == 1 && ready.backups.isEmpty())
+    val nothingToFocus = ready == null || (tab == 0 && groups.isEmpty()) || (tab == 1 && ready.backups.isEmpty() && useRows.isEmpty())
 
     Column(
         modifier = Modifier
@@ -274,10 +300,12 @@ fun BackupScreen(
                 if (ready.plan.nothing.isNotEmpty()) Detail("Nothing found for: ${names(ready.plan.nothing)}")
                 if (ready.plan.locked.isNotEmpty()) Detail("Closed by Android, needs wireless debugging: ${names(ready.plan.locked)}")
                 for (note in ready.plan.notes) Detail(note)
+                SetupRows(saveRows, working == null, null)
             }
             if (tab == 1 && ready != null) {
                 if (ready.backups.isEmpty()) {
                     Label("No backups found on this handheld or its card.", size = 14.sp, color = Palette.Muted, modifier = Modifier.padding(12.dp))
+                    SetupRows(useRows, working == null, firstFocus)
                 } else {
                     Column(
                         modifier = Modifier
@@ -296,6 +324,7 @@ fun BackupScreen(
                             Detail(backup.dir.path, maxLines = 1)
                         }
                     }
+                    SetupRows(useRows, working == null, null)
                 }
             }
         }

@@ -8,7 +8,6 @@
     "PKG": "the emulator's Android package name",
     "BIOS_DIR": "the BIOS folder Loadout found or created",
     "RETROARCH_DIR": "RetroArch's folder on internal storage or the card",
-    "RETROARCH_DATA": "RetroArch's own app data folder",
     "PS2_BIOS_FILE": "file name of the PS2 BIOS Loadout found"
   },
   "emulators": {
@@ -55,13 +54,6 @@
           "root": "{{INTERNAL}}/RetroArch",
           "path": "config/SwanStation/SwanStation.opt",
           "mode": "merge-cfg"
-        },
-        {
-          "template": "retroarch/shaders/crt-trinitron.slangp",
-          "root": "{{INTERNAL}}/RetroArch",
-          "path": "config/global.slangp",
-          "mode": "replace",
-          "optional": "shader"
         }
       ],
       "resolution": [
@@ -114,13 +106,10 @@
         {
           "file": "retroarch/retroarch.cfg.patch",
           "key": "menu_driver"
-        }
-      ],
-      "shaderOn": [
+        },
         {
           "file": "retroarch/retroarch.cfg.patch",
-          "key": "video_shader_enable",
-          "value": "true"
+          "key": "video_shader_enable"
         }
       ]
     },

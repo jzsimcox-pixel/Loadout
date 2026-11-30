@@ -3,6 +3,8 @@ package app.loadout.install
 import android.content.Context
 import android.os.Environment
 import app.loadout.data.Catalog
+import app.loadout.data.ShaderCatalog
+import app.loadout.data.ShaderList
 import app.loadout.debug.DebugLink
 import app.loadout.storage.CfgMerge
 import app.loadout.storage.DirectDoor
@@ -12,6 +14,7 @@ import app.loadout.storage.RetroArchCfg
 import app.loadout.storage.SettingsPlanner
 import app.loadout.storage.SettingsRow
 import app.loadout.storage.SettingsStatus
+import java.io.File
 
 sealed interface RetroArchView {
     data object Loading : RetroArchView
@@ -24,8 +27,21 @@ sealed interface RetroArchView {
     data object Locked : RetroArchView
 
     /** text: the settings file as it was read. values: its settings by name. */
-    class Ready(val path: String, val text: String, val values: Map<String, String>, val door: FileDoor, val linked: Boolean) : RetroArchView
+    class Ready(
+        val packageId: String,
+        val path: String,
+        val text: String,
+        val values: Map<String, String>,
+        val door: FileDoor,
+        val linked: Boolean,
+    ) : RetroArchView
 }
+
+/**
+ * What the shader screen needs besides RetroArch's settings: Loadout's list of shaders, the
+ * folder RetroArch keeps each core's settings in, and the folder its shaders were downloaded to.
+ */
+class ShaderSetup(val catalog: ShaderCatalog, val configDir: File, val shaderDir: String)
 
 /** Reads RetroArch's settings file and writes single settings back into it. Runs off the main thread. */
 object RetroArchHookup {
@@ -46,10 +62,26 @@ object RetroArchHookup {
         }
         return try {
             val text = door.read(path) ?: return RetroArchView.NoFile
-            RetroArchView.Ready(path, text, RetroArchCfg.read(text), door, linked)
+            RetroArchView.Ready(app.packageId, path, text, RetroArchCfg.read(text), door, linked)
         } catch (_: Exception) {
             if (linked) RetroArchView.NoFile else RetroArchView.Locked
         }
+    }
+
+    /** Where RetroArch keeps its presets and shaders, going by its own settings. Null when Loadout's list cannot be read. */
+    fun shaderSetup(context: Context, view: RetroArchView.Ready): ShaderSetup? {
+        val catalog = try {
+            ShaderList.parse(context.assets.open("shaders.json").bufferedReader().use { it.readText() })
+        } catch (_: Exception) {
+            return null
+        }
+        fun folder(key: String, fallback: String) = view.values[key]?.takeIf { it.startsWith("/") }?.trimEnd('/') ?: fallback
+        val internal = Environment.getExternalStorageDirectory().path
+        return ShaderSetup(
+            catalog = catalog,
+            configDir = File(folder("rgui_config_directory", "$internal/RetroArch/config")),
+            shaderDir = folder("video_shader_dir", "/data/user/0/${view.packageId}/shaders"),
+        )
     }
 
     /**

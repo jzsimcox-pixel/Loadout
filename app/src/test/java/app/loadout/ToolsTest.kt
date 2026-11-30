@@ -122,16 +122,18 @@ class ToolsTest {
     }
 
     @Test
-    fun theRealRetroArchTemplateHasEveryOptionSetting() {
+    fun theRealRetroArchTemplateNamesTheSettingsChosenElsewhere() {
         val manifest = Templates.parse(File("src/main/assets/templates/templates.json").readText())
         val retroarch = manifest.emulators.getValue("RetroArch")
-        assertTrue(retroarch.hotkeys.isNotEmpty() && retroarch.shaderOn.isNotEmpty())
-        for (setting in retroarch.hotkeys.map { it.file to it.key } + retroarch.shaderOn.map { it.file to it.key }) {
-            val text = File("src/main/assets/templates", setting.first).readText()
-            assertTrue(setting.second, TemplateOptions.drop(text, listOf(setting.second)) != text)
+        // Hotkeys, the menu's style and shaders each have a screen of their own.
+        val elsewhere = retroarch.hotkeys.map { it.key }
+        assertTrue(elsewhere.containsAll(listOf("input_enable_hotkey_btn", "menu_driver", "video_shader_enable")))
+        for (setting in retroarch.hotkeys) {
+            val text = File("src/main/assets/templates", setting.file).readText()
+            assertTrue(setting.key, TemplateOptions.drop(text, listOf(setting.key)) != text)
         }
-        // Switching the shader on writes its preset, which is otherwise left out.
-        assertTrue(retroarch.files.any { it.optional == "shader" })
+        assertTrue(retroarch.files.none { it.optional.isNotEmpty() })
+        assertTrue(retroarch.files.all { File("src/main/assets/templates", it.template).isFile })
     }
 
     @Test

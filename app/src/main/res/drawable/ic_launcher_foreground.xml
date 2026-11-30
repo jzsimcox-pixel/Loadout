@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Loadout's mark: an L with three cartridge-style notches and a play triangle cut from its foot.
+     Drawn on a 120-unit grid and scaled to sit inside the part of the icon no launcher crops. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:scaleX="0.65"
+        android:scaleY="0.65"
+        android:translateX="15"
+        android:translateY="15">
+        <path
+            android:fillColor="#B6F22A"
+            android:fillType="evenOdd"
+            android:pathData="M34,20H50Q54,20 54,24V76H86Q90,76 90,80V96Q90,100 86,100H34Q30,100 30,96V68H36V60H30V52H36V44H30V36H36V28H30V24Q30,20 34,20ZM70,81L83,88L70,95Z" />
+    </group>
+</vector>

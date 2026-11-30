@@ -1,7 +1,7 @@
 name: Console photos
 
 # Looks up console photos on Wikimedia Commons and keeps only public-domain ones.
-# The result is an artifact to review; nothing is added to the app by this workflow.
+# The result goes to its own branch to review; nothing is added to the app by this workflow.
 on:
   push:
     paths:
@@ -11,15 +11,20 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   fetch:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: python3 tools/console_photos.py tools/console_candidates.json out
-      - uses: actions/upload-artifact@v4
-        with:
-          name: console-photos
-          path: out
+      - run: python3 tools/console_photos.py tools/console_candidates.json "$RUNNER_TEMP/out"
+      - name: Put the photos on their own branch
+        run: |
+          cd "$RUNNER_TEMP/out"
+          git init -q -b console-photos
+          git config user.name Loadout
+          git config user.email loadout@users.noreply.github.com
+          git add -A
+          git commit -q -m "Console photos collected from Wikimedia Commons"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" console-photos

@@ -19,6 +19,9 @@ object ShaderPresets {
     /** The row that stands for every core without a preset of its own. */
     const val ALL = ""
 
+    /** RetroArch's setting for whole-number scaling, offered as a row beside the presets. */
+    const val SCALING = "video_scale_integer"
+
     private val reference = Regex("^\\s*#reference\\s+\"([^\"]+)\"")
     private val notCores = setOf("remaps", "global")
 
@@ -57,14 +60,51 @@ object ShaderPresets {
                 choices = if (now == OWN) offered + Choice(OWN, "Your own preset") else offered,
                 current = now,
                 picked = picks[core],
-                note = if (core == ALL) "Used by every core that has no shader of its own." else catalog.cores[core].orEmpty(),
+                note = if (core == ALL) {
+                    "Used by every core that has no shader of its own."
+                } else {
+                    // The systems the core plays, then anything else picking this shader does.
+                    val option = catalog.byId(picks[core] ?: now)
+                    listOf(catalog.cores[core].orEmpty(), option?.takeIf { core in it.coreOptions }?.coreNote.orEmpty())
+                        .filter { it.isNotEmpty() }.joinToString(". ")
+                },
             )
         }
     }
 
+    /** The row for whole-number scaling, which is a line of retroarch.cfg and not a preset. */
+    fun scalingRow(values: Map<String, String>, picks: Map<String, String>): PickRow = PickRow(
+        key = SCALING,
+        title = "Whole-number scaling",
+        choices = listOf(Choice("false", "Off"), Choice("true", "On")),
+        current = if (values[SCALING] == "true") "true" else "false",
+        picked = picks[SCALING],
+        note = "On makes every game pixel the same size, so grids and scanlines come out even.",
+    )
+
+    /** What applying would write to retroarch.cfg for the scaling row, if it was changed. */
+    fun scalingChange(values: Map<String, String>, picks: Map<String, String>): Map<String, String> {
+        val row = scalingRow(values, picks)
+        return if (row.changed) mapOf(SCALING to row.value) else emptyMap()
+    }
+
+    /** A core's own options file: RetroArch keeps one per core, beside its preset. */
+    fun optionsFile(configDir: File, core: String): File = File(File(configDir, core), "$core.opt")
+
+    /** The options file's text with these values set, each on the line it already has or a new one. */
+    fun withOptions(text: String, values: Map<String, String>): String {
+        val left = LinkedHashMap(values)
+        val lines = (if (text.isBlank()) emptyList() else text.split("\n")).map { line ->
+            val name = line.substringBefore('=').trim()
+            val value = left.remove(name) ?: return@map line
+            "$name = \"$value\""
+        }
+        return (lines.dropLastWhile { it.isBlank() } + left.map { (name, value) -> "$name = \"$value\"" }).joinToString("\n") + "\n"
+    }
+
     /** The picks that differ from what is on the device. */
     fun changes(configDir: File, catalog: ShaderCatalog, picks: Map<String, String>): Map<String, String> =
-        picks.filter { (core, id) -> id != OWN && id != current(file(configDir, core), catalog) }
+        picks.filter { (core, id) -> core != SCALING && id != OWN && id != current(file(configDir, core), catalog) }
 
     /**
      * Writes each changed preset. A preset that was there is first kept beside itself, ending
@@ -86,11 +126,23 @@ object ShaderPresets {
                 if (option != null) {
                     target.parentFile?.mkdirs()
                     target.writeText(text(option, shaderDir))
+                    option.coreOptions[core]?.let { setOptions(optionsFile(configDir, core), it) }
                 }
             } catch (_: Exception) {
                 failed += core
             }
         }
         return failed
+    }
+
+    /** Sets a core's options, keeping the file as it was beside it the first time. */
+    private fun setOptions(file: File, values: Map<String, String>) {
+        val before = if (file.isFile) file.readText() else ""
+        val after = withOptions(before, values)
+        if (after == before) return
+        val aside = File(file.path + EsdePlanner.BACKUP_SUFFIX)
+        if (file.isFile && !aside.exists()) file.copyTo(aside)
+        file.parentFile?.mkdirs()
+        file.writeText(after)
     }
 }

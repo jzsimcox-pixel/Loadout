@@ -82,7 +82,13 @@
       "group": "Handheld",
       "path": "handheld/gameboy.slangp",
       "look": "dmg",
-      "note": "The original's green dot-matrix screen."
+      "note": "The original's green dot-matrix screen.",
+      "coreOptions": {
+        "Gambatte": {
+          "gambatte_gb_colorization": "disabled"
+        }
+      },
+      "coreNote": "Applying also switches off the core's own Game Boy colouring, which this shader replaces."
     },
     {
       "id": "zfast-lcd",

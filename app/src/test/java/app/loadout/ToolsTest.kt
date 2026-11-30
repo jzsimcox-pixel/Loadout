@@ -127,7 +127,11 @@ class ToolsTest {
         val retroarch = manifest.emulators.getValue("RetroArch")
         // Hotkeys, the menu's style and shaders each have a screen of their own.
         val elsewhere = retroarch.hotkeys.map { it.key }
-        assertTrue(elsewhere.containsAll(listOf("input_enable_hotkey_btn", "menu_driver", "video_shader_enable")))
+        assertTrue(
+            elsewhere.containsAll(
+                listOf("input_enable_hotkey_btn", "menu_driver", "video_shader_enable", "video_scale_integer", "gambatte_gb_colorization"),
+            ),
+        )
         for (setting in retroarch.hotkeys) {
             val text = File("src/main/assets/templates", setting.file).readText()
             assertTrue(setting.key, TemplateOptions.drop(text, listOf(setting.key)) != text)

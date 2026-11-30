@@ -9,6 +9,8 @@ import kotlinx.serialization.json.Json
  * path: its preset inside RetroArch's "shaders_slang" folder.
  * look: which of Loadout's drawings illustrates it (crt, crt-curved, lcd, dmg, pocket, scanlines, sharp).
  * params: settings of the shader given a value other than its own default.
+ * coreOptions: a core's own options that have to change for the shader to look right, by the
+ * name of the core's settings folder, and coreNote: the line that tells the user so.
  */
 @Serializable
 data class ShaderOption(
@@ -19,6 +21,8 @@ data class ShaderOption(
     val look: String,
     val note: String = "",
     val params: Map<String, String> = emptyMap(),
+    val coreOptions: Map<String, Map<String, String>> = emptyMap(),
+    val coreNote: String = "",
 )
 
 /** cores: the name of each core's settings folder, and the systems it plays, in words. */

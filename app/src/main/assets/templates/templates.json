@@ -110,6 +110,14 @@
         {
           "file": "retroarch/retroarch.cfg.patch",
           "key": "video_shader_enable"
+        },
+        {
+          "file": "retroarch/retroarch.cfg.patch",
+          "key": "video_scale_integer"
+        },
+        {
+          "file": "retroarch/config/Gambatte/Gambatte.opt",
+          "key": "gambatte_gb_colorization"
         }
       ]
     },

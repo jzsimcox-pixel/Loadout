@@ -43,6 +43,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.loadout.install.RetroArchView
@@ -68,6 +69,7 @@ fun PickerScreen(
     onSetUpLink: () -> Unit,
     onBack: () -> Unit,
     side: (@Composable (PickRow) -> Unit)? = null,
+    sideWidth: Dp = 190.dp,
 ) {
     // The setting whose values are showing.
     var open by remember(title) { mutableStateOf<String?>(null) }
@@ -147,7 +149,7 @@ fun PickerScreen(
         if (side != null && shown != null) {
             Column(
                 modifier = Modifier
-                    .width(190.dp)
+                    .width(sideWidth)
                     .fillMaxHeight()
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -267,12 +269,12 @@ fun ShaderPreview(look: String, modifier: Modifier = Modifier) {
 fun shaderPicture(id: String): String = "shaders/$id.webp"
 
 /**
- * The real shader's own output on Loadout's test scene, as bundled by tools/shader_pictures.py.
- * It is shown dot for dot whenever the panel is wide enough, because stretching it would smear
- * the fine lines the shader draws. Returns false when there is no picture for it.
+ * A picture bundled with the app. dotForDot shows it at its own size whenever the panel is
+ * wide enough, because stretching would smear the fine lines a shader draws; otherwise it is
+ * fitted to the panel's width. Returns false when there is no such picture.
  */
 @Composable
-private fun ShaderPicture(path: String): Boolean {
+private fun BundledPicture(path: String, dotForDot: Boolean): Boolean {
     val context = LocalContext.current
     val picture = remember(path) {
         runCatching { context.assets.open(path).use { BitmapFactory.decodeStream(it) }?.asImageBitmap() }.getOrNull()
@@ -286,7 +288,7 @@ private fun ShaderPicture(path: String): Boolean {
     ) {
         val density = LocalDensity.current
         val room = with(density) { maxWidth.toPx() }
-        if (room >= picture.width) {
+        if (dotForDot && room >= picture.width) {
             Image(
                 bitmap = picture,
                 contentDescription = null,
@@ -310,18 +312,33 @@ private fun ShaderPicture(path: String): Boolean {
 
 /**
  * The panel beside the shader list: the shader's picture, its name and a line about it. A
- * shader with no bundled picture falls back to Loadout's drawing of the style.
+ * shader with no bundled picture falls back to Loadout's drawing of the style, and a row that
+ * is not a shader at all (look is null) shows only its words.
  */
 @Composable
-fun ShaderSide(picture: String?, look: String, title: String, note: String) {
-    val real = picture != null && ShaderPicture(picture)
-    if (!real) ShaderPreview(look)
+fun ShaderSide(picture: String?, look: String?, title: String, note: String) {
+    val real = picture != null && BundledPicture(picture, dotForDot = true)
+    if (!real && look != null) ShaderPreview(look)
     Label(title, size = 14.sp, weight = FontWeight.SemiBold, maxLines = 1)
-    if (note.isNotEmpty()) Label(note, size = 12.sp, color = Palette.Muted, maxLines = 4)
+    if (note.isNotEmpty()) Label(note, size = 12.sp, color = Palette.Muted, maxLines = 6)
     val caption = when {
         real -> "The real shader on Loadout's test picture, zoomed in."
         picture != null -> "A drawing of the style, not the shader itself."
         else -> ""
     }
     if (caption.isNotEmpty()) Label(caption, size = 11.sp, color = Palette.Muted, maxLines = 2)
+}
+
+/** Where a picture of RetroArch's menu is kept in the app, by its name. */
+fun menuPicture(name: String): String = "menus/$name.webp"
+
+/** The panel beside the menu's look: RetroArch's own menu with the value that is chosen. */
+@Composable
+fun MenuSide(picture: String?, title: String) {
+    val shown = picture != null && BundledPicture(picture, dotForDot = false)
+    Label(title, size = 14.sp, weight = FontWeight.SemiBold, maxLines = 1)
+    Label(
+        if (shown) "RetroArch's own menu, captured on a computer. Yours will have the same look with your own entries." else "No picture for this one.",
+        size = 11.sp, color = Palette.Muted, maxLines = 3,
+    )
 }

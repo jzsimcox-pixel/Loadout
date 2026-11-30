@@ -22,6 +22,19 @@ class RetroArchTest {
     private val values = RetroArchCfg.read(cfg)
 
     @Test
+    fun everyMenuLookThatHasAPictureHasItBundled() {
+        // The pictures are RetroArch's own menus, captured by tools/menu_pictures.py.
+        val bundled = java.io.File("src/main/assets/menus").list()!!.toSet()
+        assertEquals(RetroArchLook.pictures().map { "$it.webp" }.toSet(), bundled)
+
+        val rows = RetroArchLook.rows(mapOf("menu_driver" to "xmb", "xmb_menu_color_theme" to "4"), mapOf("xmb_theme" to "6"))
+        assertEquals("menu-xmb", RetroArchLook.picture(rows.first { it.key == "menu_driver" }))
+        assertEquals("xmb-colour-4", RetroArchLook.picture(rows.first { it.key == "xmb_menu_color_theme" }))
+        // Custom icons are the user's own files, so there is nothing to show.
+        assertEquals(null, RetroArchLook.picture(rows.first { it.key == "xmb_theme" }))
+    }
+
+    @Test
     fun theSettingsFileIsReadByName() {
         assertEquals("109", values["input_enable_hotkey_btn"])
         assertEquals("vulkan", values["video_driver"])

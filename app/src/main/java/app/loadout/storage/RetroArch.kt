@@ -182,6 +182,33 @@ object RetroArchLook {
         Setting("ozone_menu_color_theme", "Ozone colour", "ozone", ozoneColours, "1"),
     )
 
+    /**
+     * The name of the bundled picture of RetroArch's menu with this row's value, or null when
+     * there is none. They are RetroArch's own menus, captured by tools/menu_pictures.py.
+     */
+    fun picture(row: PickRow): String? = when (row.key) {
+        DRIVER -> "menu-${row.value}"
+        "xmb_menu_color_theme" -> "xmb-colour-${row.value}"
+        "xmb_theme" -> "xmb-icons-${row.value}"
+        "ozone_menu_color_theme" -> "ozone-colour-${row.value}"
+        else -> null
+    }?.takeIf { it in pictures() }
+
+    /**
+     * The values that have no picture: XMB's Wallpaper colour and Custom icons show files of
+     * the user's own, and the rest could not be captured with the RetroArch the tool ran.
+     */
+    private val noPicture = setOf(
+        "xmb-colour-10", "xmb-icons-6", "xmb-icons-2", "xmb-icons-4", "xmb-icons-7", "ozone-colour-13", "ozone-colour-14",
+    )
+
+    /** Every picture the rows can ask for, so a test can check each one is bundled. */
+    fun pictures(): List<String> = (
+        drivers.map { "menu-${it.value}" } +
+            xmbColours.map { "xmb-colour-${it.value}" } + xmbIcons.map { "xmb-icons-${it.value}" } +
+            ozoneColours.map { "ozone-colour-${it.value}" }
+        ).filterNot { it in noPicture }
+
     /** The value as one of the choices, whichever spelling the file used. */
     private fun normal(setting: Setting, value: String?): String {
         val text = value?.takeIf { it.isNotBlank() } ?: return setting.fallback

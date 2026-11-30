@@ -50,6 +50,43 @@ class ShaderPresetsTest {
     }
 
     @Test
+    fun theGameBoyShaderSwitchesOffTheCoresOwnColouring() {
+        val config = temp.newFolder("config")
+        val options = write(config, "Gambatte/Gambatte.opt", "gambatte_gb_colorization = \"internal\"\ngambatte_mix_frames = \"disabled\"\n")
+        File(config, "mGBA").mkdirs()
+
+        // The row says so before anything is written.
+        val rows = ShaderPresets.rows(config, catalog, mapOf("Gambatte" to "gameboy", "mGBA" to "gameboy"))
+        assertTrue(rows.first { it.key == "Gambatte" }.note.contains("switches off the core's own"))
+        assertFalse(rows.first { it.key == "mGBA" }.note.contains("switches off"))
+
+        assertEquals(emptyList<String>(), ShaderPresets.apply(config, shaderDir, catalog, mapOf("Gambatte" to "gameboy", "mGBA" to "gameboy")))
+        assertEquals("gambatte_gb_colorization = \"disabled\"\ngambatte_mix_frames = \"disabled\"\n", options.readText())
+        assertTrue(File(options.path + ".loadout-backup").readText().contains("internal"))
+        // A core the shader has nothing to say about gets its preset and no options file.
+        assertTrue(File(config, "mGBA/mGBA.slangp").isFile)
+        assertFalse(File(config, "mGBA/mGBA.opt").exists())
+
+        // Any other shader leaves the core's options alone.
+        ShaderPresets.apply(config, shaderDir, catalog, mapOf("Gambatte" to "lcd3x"))
+        assertTrue(options.readText().contains("disabled"))
+        // A core with no options file yet gets one holding just this.
+        assertEquals("a = \"1\"\n", ShaderPresets.withOptions("", mapOf("a" to "1")))
+        assertEquals("b = \"2\"\na = \"1\"\n", ShaderPresets.withOptions("b = \"2\"", mapOf("a" to "1")))
+    }
+
+    @Test
+    fun wholeNumberScalingIsARowOfItsOwn() {
+        val config = temp.newFolder("config")
+        val row = ShaderPresets.scalingRow(mapOf("video_scale_integer" to "false"), emptyMap())
+        assertEquals("Off", row.titleOf(row.value))
+        assertEquals(emptyMap<String, String>(), ShaderPresets.scalingChange(mapOf("video_scale_integer" to "false"), mapOf(ShaderPresets.SCALING to "false")))
+        assertEquals(mapOf("video_scale_integer" to "true"), ShaderPresets.scalingChange(emptyMap(), mapOf(ShaderPresets.SCALING to "true")))
+        // It is a line of retroarch.cfg, so it is never mistaken for a core's preset.
+        assertEquals(emptyMap<String, String>(), ShaderPresets.changes(config, catalog, mapOf(ShaderPresets.SCALING to "true")))
+    }
+
+    @Test
     fun aPresetPointsAtTheShaderAndCarriesItsSettings() {
         val trinitron = catalog.byId("trinitron")!!
         assertEquals(

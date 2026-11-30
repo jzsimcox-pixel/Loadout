@@ -1,5 +1,7 @@
 package app.loadout.ui
 
+import androidx.compose.ui.unit.dp
+import app.loadout.storage.PickRow
 import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.Intent
@@ -628,18 +630,25 @@ fun LoadoutApp(catalog: Catalog, resumeCount: Int, crashReport: String?, onCrash
                 val setup = shaderSetup
                 // Reading the presets looks at a few small files, so it is only done when something changed.
                 val rows = remember(raView, setup, raPicks) {
-                    if (ready != null && setup != null) ShaderPresets.rows(setup.configDir, setup.catalog, raPicks) else emptyList()
+                    if (ready != null && setup != null) {
+                        // All cores first, then the scaling that suits every shader, then each core.
+                        val presets = ShaderPresets.rows(setup.configDir, setup.catalog, raPicks)
+                        presets.take(1) + ShaderPresets.scalingRow(ready.values, raPicks) + presets.drop(1)
+                    } else {
+                        emptyList()
+                    }
                 }
                 val changes = remember(raView, setup, raPicks) {
                     if (ready != null && setup != null) ShaderPresets.changes(setup.configDir, setup.catalog, raPicks) else emptyMap()
                 }
+                val scaling = if (ready != null) ShaderPresets.scalingChange(ready.values, raPicks) else emptyMap()
                 PickerScreen(
                     title = "RetroArch shaders",
                     intro = "RetroArch needs its shaders downloaded first: Main Menu, Online Updater, Update Slang Shaders. " +
                         "Close RetroArch before applying. Press A on a row to choose.",
                     view = raView,
                     rows = rows,
-                    changes = changes.size,
+                    changes = changes.size + scaling.size,
                     message = raMessage,
                     extra = null,
                     onPick = { key, value ->
@@ -651,14 +660,19 @@ fun LoadoutApp(catalog: Catalog, resumeCount: Int, crashReport: String?, onCrash
                             scope.launch {
                                 raMessage = withContext(Dispatchers.IO) {
                                     // RetroArch only loads a preset by itself with both of these switched on.
-                                    val wanted = mapOf("video_shader_enable" to "true", "auto_shaders_enable" to "true")
-                                    val switchedOn = changes.values.none { it != ShaderPresets.NONE } || RetroArchHookup.apply(ready, wanted)
+                                    val switches = if (changes.values.any { it != ShaderPresets.NONE }) {
+                                        mapOf("video_shader_enable" to "true", "auto_shaders_enable" to "true")
+                                    } else {
+                                        emptyMap()
+                                    }
+                                    val wanted = switches + scaling
+                                    val switchedOn = wanted.isEmpty() || RetroArchHookup.apply(ready, wanted)
                                     if (!switchedOn) {
                                         "Nothing was written: RetroArch's settings changed while this screen was open. Close RetroArch and try again."
                                     } else {
                                         val failed = ShaderPresets.apply(setup.configDir, setup.shaderDir, setup.catalog, changes)
                                         if (failed.isEmpty()) {
-                                            "Done. ${changes.size} written. A preset that was there before is kept beside it as .loadout-backup."
+                                            "Done. ${changes.size + scaling.size} written. A file that was there before is kept beside it as .loadout-backup."
                                         } else {
                                             "${changes.size - failed.size} written, ${failed.size} could not be. RetroArch's settings folder may be closed to Loadout."
                                         }
@@ -673,7 +687,15 @@ fun LoadoutApp(catalog: Catalog, resumeCount: Int, crashReport: String?, onCrash
                     onBack = { leaveRetroArch() },
                     side = { row ->
                         val option = setup?.catalog?.byId(row.value)
-                        ShaderSide(
+                        if (row.key == ShaderPresets.SCALING) {
+                            ShaderSide(
+                                picture = null,
+                                look = null,
+                                title = "${row.title}: ${row.titleOf(row.value)}",
+                                note = "On: every game pixel is the same size, so shader grids and scanlines come out even, with a thin black border. " +
+                                    "Off: the picture fills the screen's height, and the lines are slightly uneven.",
+                            )
+                        } else ShaderSide(
                             picture = when (row.value) {
                                 ShaderPresets.NONE -> shaderPicture("none")
                                 ShaderPresets.OWN -> null
@@ -707,6 +729,9 @@ fun LoadoutApp(catalog: Catalog, resumeCount: Int, crashReport: String?, onCrash
                     ready == null -> emptyMap()
                     hotkeys -> RetroArchHotkeys.changes(values, raPicks)
                     else -> RetroArchLook.changes(values, raPicks)
+                }
+                val menuSide: @Composable (PickRow) -> Unit = { row ->
+                    MenuSide(RetroArchLook.picture(row)?.let { menuPicture(it) }, "${row.title}: ${row.titleOf(row.value)}")
                 }
                 PickerScreen(
                     title = if (hotkeys) "RetroArch hotkeys" else "RetroArch menu look",
@@ -747,6 +772,8 @@ fun LoadoutApp(catalog: Catalog, resumeCount: Int, crashReport: String?, onCrash
                     },
                     onSetUpLink = { openLinkGuide(current) },
                     onBack = { leaveRetroArch() },
+                    side = if (hotkeys) null else menuSide,
+                    sideWidth = 250.dp,
                 )
             }
 

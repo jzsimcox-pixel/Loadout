@@ -192,18 +192,16 @@ manifest = {
                  "path": "retroarch.cfg", "mode": "merge-cfg"},
                 *[{"template": "retroarch/config/%s/%s.opt" % (c, c), "root": RA_SHARED,
                    "path": "config/%s/%s.opt" % (c, c), "mode": "merge-cfg"} for c in CORES],
-                {"template": "retroarch/shaders/crt-trinitron.slangp", "root": RA_SHARED,
-                 "path": "config/global.slangp", "mode": "replace", "optional": "shader"},
             ],
             "resolution": [{"file": "retroarch/config/SwanStation/SwanStation.opt",
                             "key": "swanstation_GPU_ResolutionScale"}],
-            # Left out of the template when the user keeps their own hotkeys.
+            # Settings chosen on screens of their own, so Emulator settings leaves them alone.
             "hotkeys": [{"file": "retroarch/retroarch.cfg.patch", "key": k} for k in (
                 "input_enable_hotkey_btn", "input_exit_emulator_btn", "input_save_state_btn",
                 "input_load_state_btn", "input_hold_fast_forward_btn", "input_menu_toggle_btn",
                 "input_fps_toggle_btn", "input_menu_toggle_gamepad_combo", "input_quit_gamepad_combo",
-                "quit_press_twice")],
-            "shaderOn": [{"file": "retroarch/retroarch.cfg.patch", "key": "video_shader_enable", "value": "true"}],
+                "quit_press_twice", "menu_driver", "video_shader_enable", "video_scale_integer")] + [
+                {"file": "retroarch/config/Gambatte/Gambatte.opt", "key": "gambatte_gb_colorization"}],
         },
         "Dolphin": {
             "files": [{"template": "dolphin/" + n, "root": "{{INTERNAL}}/Android/data/{{PKG}}/files",

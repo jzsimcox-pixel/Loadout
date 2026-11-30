@@ -2,20 +2,20 @@
   "version": 1,
   "shaders": [
     {
-      "id": "zfast-crt",
-      "title": "zFast CRT",
+      "id": "crt-guest-advanced",
+      "title": "CRT Guest Advanced",
       "group": "CRT",
-      "path": "crt/zfast-crt.slangp",
+      "path": "crt/crt-guest-advanced.slangp",
       "look": "crt",
-      "note": "Light scanlines and a faint grille. Very fast."
+      "note": "The one most people recommend: a rich, tunable TV picture."
     },
     {
-      "id": "crt-easymode",
-      "title": "CRT Easymode",
+      "id": "crt-royale",
+      "title": "CRT Royale",
       "group": "CRT",
-      "path": "crt/crt-easymode.slangp",
-      "look": "crt",
-      "note": "A flat, bright TV picture."
+      "path": "crt/crt-royale.slangp",
+      "look": "crt-curved",
+      "note": "The most detailed tube, and the heaviest to run."
     },
     {
       "id": "crt-geom",
@@ -23,7 +23,31 @@
       "group": "CRT",
       "path": "crt/crt-geom.slangp",
       "look": "crt-curved",
-      "note": "A curved tube with rounded corners."
+      "note": "A curved tube with rounded corners. A long-time favourite."
+    },
+    {
+      "id": "crt-lottes",
+      "title": "CRT Lottes",
+      "group": "CRT",
+      "path": "crt/crt-lottes.slangp",
+      "look": "crt",
+      "note": "Bold scanlines and glow without the weight of Royale."
+    },
+    {
+      "id": "crt-hyllian",
+      "title": "CRT Hyllian",
+      "group": "CRT",
+      "path": "crt/crt-hyllian.slangp",
+      "look": "crt",
+      "note": "A clean, sharp tube that is light enough for any handheld."
+    },
+    {
+      "id": "zfast-crt",
+      "title": "zFast CRT",
+      "group": "CRT",
+      "path": "crt/zfast-crt.slangp",
+      "look": "crt",
+      "note": "Light scanlines and a faint grille. The fastest here."
     },
     {
       "id": "trinitron",
@@ -37,12 +61,12 @@
       }
     },
     {
-      "id": "crt-royale",
-      "title": "CRT Royale",
-      "group": "CRT",
-      "path": "crt/crt-royale.slangp",
-      "look": "crt-curved",
-      "note": "The most detailed tube, and the heaviest to run."
+      "id": "lcd3x",
+      "title": "LCD 3x",
+      "group": "Handheld",
+      "path": "handheld/lcd3x.slangp",
+      "look": "lcd",
+      "note": "The usual pick for Game Boy and Game Boy Color: a fine pixel grid."
     },
     {
       "id": "lcd-grid",
@@ -50,15 +74,7 @@
       "group": "Handheld",
       "path": "handheld/lcd-grid-v2.slangp",
       "look": "lcd",
-      "note": "A handheld screen's pixel grid, in colour."
-    },
-    {
-      "id": "lcd3x",
-      "title": "LCD 3x",
-      "group": "Handheld",
-      "path": "handheld/lcd3x.slangp",
-      "look": "lcd",
-      "note": "A lighter pixel grid."
+      "note": "A handheld screen's coloured sub-pixels."
     },
     {
       "id": "gameboy",
@@ -69,20 +85,12 @@
       "note": "The original's green dot-matrix screen."
     },
     {
-      "id": "gameboy-pocket",
-      "title": "Game Boy Pocket",
+      "id": "zfast-lcd",
+      "title": "zFast LCD",
       "group": "Handheld",
-      "path": "handheld/gameboy-pocket.slangp",
-      "look": "pocket",
-      "note": "The Pocket's grey dot-matrix screen."
-    },
-    {
-      "id": "gba-dot-matrix",
-      "title": "GBA dot matrix",
-      "group": "Handheld",
-      "path": "handheld/gameboy-advance-dot-matrix.slangp",
+      "path": "handheld/zfast-lcd.slangp",
       "look": "lcd",
-      "note": "The Game Boy Advance's screen."
+      "note": "A light pixel grid. The fastest handheld look."
     },
     {
       "id": "scanlines",
@@ -99,6 +107,14 @@
       "path": "pixel-art-scaling/sharp-bilinear-2x-prescale.slangp",
       "look": "sharp",
       "note": "Crisp square pixels with no shimmer when scaled."
+    },
+    {
+      "id": "xbrz",
+      "title": "xBRZ smoothing",
+      "group": "Clean",
+      "path": "edge-smoothing/xbrz/xbrz-freescale.slangp",
+      "look": "sharp",
+      "note": "Rounds off the staircase edges of pixel art."
     }
   ],
   "cores": {

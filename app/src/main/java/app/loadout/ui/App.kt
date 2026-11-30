@@ -674,6 +674,11 @@ fun LoadoutApp(catalog: Catalog, resumeCount: Int, crashReport: String?, onCrash
                     side = { row ->
                         val option = setup?.catalog?.byId(row.value)
                         ShaderSide(
+                            picture = when (row.value) {
+                                ShaderPresets.NONE -> shaderPicture("none")
+                                ShaderPresets.OWN -> null
+                                else -> option?.let { shaderPicture(it.id) }
+                            },
                             look = option?.look ?: "plain",
                             title = row.titleOf(row.value),
                             note = when (row.value) {

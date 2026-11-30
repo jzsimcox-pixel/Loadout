@@ -1,5 +1,15 @@
 package app.loadout.ui
 
+import android.graphics.BitmapFactory
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -253,11 +263,65 @@ fun ShaderPreview(look: String, modifier: Modifier = Modifier) {
     }
 }
 
-/** The panel beside the shader list: the illustration, the shader's name and a line about it. */
+/** Where a shader's bundled picture is kept in the app, by the shader's id. */
+fun shaderPicture(id: String): String = "shaders/$id.webp"
+
+/**
+ * The real shader's own output on Loadout's test scene, as bundled by tools/shader_pictures.py.
+ * It is shown dot for dot whenever the panel is wide enough, because stretching it would smear
+ * the fine lines the shader draws. Returns false when there is no picture for it.
+ */
 @Composable
-fun ShaderSide(look: String, title: String, note: String) {
-    ShaderPreview(look)
+private fun ShaderPicture(path: String): Boolean {
+    val context = LocalContext.current
+    val picture = remember(path) {
+        runCatching { context.assets.open(path).use { BitmapFactory.decodeStream(it) }?.asImageBitmap() }.getOrNull()
+    } ?: return false
+    BoxWithConstraints(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(6.dp))
+            .background(Color.Black),
+        contentAlignment = Alignment.Center,
+    ) {
+        val density = LocalDensity.current
+        val room = with(density) { maxWidth.toPx() }
+        if (room >= picture.width) {
+            Image(
+                bitmap = picture,
+                contentDescription = null,
+                filterQuality = FilterQuality.None,
+                modifier = Modifier.requiredSize(
+                    with(density) { picture.width.toDp() },
+                    with(density) { picture.height.toDp() },
+                ),
+            )
+        } else {
+            Image(
+                bitmap = picture,
+                contentDescription = null,
+                contentScale = ContentScale.FillWidth,
+                modifier = Modifier.fillMaxWidth().aspectRatio(picture.width.toFloat() / picture.height),
+            )
+        }
+    }
+    return true
+}
+
+/**
+ * The panel beside the shader list: the shader's picture, its name and a line about it. A
+ * shader with no bundled picture falls back to Loadout's drawing of the style.
+ */
+@Composable
+fun ShaderSide(picture: String?, look: String, title: String, note: String) {
+    val real = picture != null && ShaderPicture(picture)
+    if (!real) ShaderPreview(look)
     Label(title, size = 14.sp, weight = FontWeight.SemiBold, maxLines = 1)
     if (note.isNotEmpty()) Label(note, size = 12.sp, color = Palette.Muted, maxLines = 4)
-    Label("A drawing of the style, not the shader itself.", size = 11.sp, color = Palette.Muted, maxLines = 2)
+    val caption = when {
+        real -> "The real shader on Loadout's test picture, zoomed in."
+        picture != null -> "A drawing of the style, not the shader itself."
+        else -> ""
+    }
+    if (caption.isNotEmpty()) Label(caption, size = 11.sp, color = Palette.Muted, maxLines = 2)
 }

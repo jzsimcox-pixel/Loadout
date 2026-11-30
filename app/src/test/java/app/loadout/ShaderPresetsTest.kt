@@ -37,6 +37,19 @@ class ShaderPresetsTest {
     }
 
     @Test
+    fun everyShaderOnTheListHasItsPicture() {
+        // The pictures are the shaders' own output, made by tools/shader_pictures.py.
+        val pictures = File("src/main/assets/shaders")
+        for (id in catalog.shaders.map { it.id } + ShaderPresets.NONE) {
+            val picture = File(pictures, "$id.webp")
+            assertTrue("no picture for $id", picture.isFile && picture.length() > 0)
+        }
+        // And none is left behind for a shader that is no longer offered.
+        val wanted = (catalog.shaders.map { it.id } + ShaderPresets.NONE).map { "$it.webp" }.toSet()
+        assertEquals(wanted, pictures.list()!!.toSet())
+    }
+
+    @Test
     fun aPresetPointsAtTheShaderAndCarriesItsSettings() {
         val trinitron = catalog.byId("trinitron")!!
         assertEquals(

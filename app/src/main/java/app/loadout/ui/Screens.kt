@@ -1136,6 +1136,7 @@ fun BiosScreen(
                 BiosView.NoList -> "Loadout couldn't read its list of BIOS files, so it won't change anything."
                 is BiosView.Ready ->
                     "BIOS folder: ${view.home}${if (view.homeExists) "" else " (will be created)"}. " +
+                        (if (view.linked) "Wireless debugging is connected. " else "") +
                         "Files are recognised by their contents and copied, never moved or replaced. " +
                         "Loadout does not download BIOS files. Press A on a row to include or skip it."
             },

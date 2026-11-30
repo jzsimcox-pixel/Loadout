@@ -16,7 +16,8 @@ OUT = Path(__file__).resolve().parent.parent / "app/src/main/assets/bios.json"
 APP_BIOS = "{{INTERNAL}}/Android/data/{{PKG}}/files/bios"
 
 # system id -> how its set is built. "pick" lists file names in order of preference;
-# "all" means every listed file is needed, "any" means one is enough.
+# "all" means every listed file is needed, "any" means one is enough. Files are listed best first:
+# when an emulator only needs one, Loadout gives it the first one it found.
 SETS = [
     dict(system="psx", section="Sony - PlayStation", need="required", mode="any",
          pick=["scph5501.bin", "scph5500.bin", "scph5502.bin", "scph1001.bin", "scph7001.bin",
@@ -57,6 +58,15 @@ def read_dat(path):
     return sections
 
 
+def ps2_rank(entry):
+    """Retail consoles before debug units, America first, newest first."""
+    found = re.match(r"ps2-(\d{4})([a-z])(d?)-(\d{8})", entry["name"])
+    if not found:
+        return (9, 9, 0, 0)
+    version, region, debug, date = found.groups()
+    return (1 if debug else 0, "aej".find(region) % 9 if region in "aej" else 8, -int(version), -int(date))
+
+
 def build(dat):
     sets = []
     for spec in SETS:
@@ -77,6 +87,7 @@ def build(dat):
             for name, size, md5 in roms:
                 if name.startswith(spec["prefix"]) and name.endswith(".bin"):
                     files.append({"name": name[len(spec["prefix"]):], "size": size, "md5": [md5]})
+            files.sort(key=ps2_rank)
         item = {"system": spec["system"], "need": spec["need"], "mode": spec["mode"], "files": files}
         for key in ("keepName", "sniff", "standalone", "optionalWith"):
             if key in spec:

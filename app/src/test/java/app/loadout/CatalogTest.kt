@@ -50,6 +50,12 @@ class CatalogTest {
                     assertTrue(emulator.name, source.host.isNotBlank())
                     assertTrue(emulator.name, Regex("[\\w.-]+/[\\w.-]+").matches(source.repo))
                 }
+                "direct" -> {
+                    assertTrue(emulator.name, source.downloadable)
+                    assertTrue(emulator.name, source.url.startsWith("https://"))
+                    if (source.apk.isNotBlank()) assertTrue(emulator.name, source.apk.startsWith("https://"))
+                    Regex(source.find)
+                }
                 "page" -> assertTrue(emulator.name, source.url.startsWith("https://"))
                 else -> throw AssertionError("Unknown source type for ${emulator.name}: ${source.type}")
             }

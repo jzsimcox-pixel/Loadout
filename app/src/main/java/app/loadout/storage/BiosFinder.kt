@@ -13,6 +13,9 @@ interface BiosDoor {
     /** The file's size, or null when it does not exist. */
     fun size(path: String): Long?
 
+    /** The files directly inside a folder, name to size. Empty when the folder does not exist. */
+    fun list(dir: String): Map<String, Long>
+
     /** Copies the file to a path that must not exist yet. Throws when that fails. */
     fun copy(source: File, target: String)
 }
@@ -22,6 +25,9 @@ object DirectBiosDoor : BiosDoor {
     override fun isDir(path: String): Boolean = File(path).let { it.isDirectory && it.list() != null }
 
     override fun size(path: String): Long? = File(path).takeIf { it.isFile }?.length()
+
+    override fun list(dir: String): Map<String, Long> =
+        File(dir).listFiles().orEmpty().filter { it.isFile }.associate { it.name to it.length() }
 
     override fun copy(source: File, target: String) {
         val file = File(target)
@@ -153,6 +159,8 @@ data class BiosRow(
     val skipped: Int = 0,
     /** The emulator keeps BIOS files in a place of its own, which may hold one Loadout cannot see. */
     val ownFolder: Boolean = false,
+    /** BIOS files already sitting in the emulator's own folder, when Loadout could look. */
+    val inEmulator: List<String> = emptyList(),
 )
 
 /** One selected system: its title, the emulator in use, and that emulator's BIOS folder if it has one. */
@@ -235,6 +243,7 @@ object BiosPlanner {
         }
 
         // The emulator's own folder, when it keeps one.
+        var inEmulator = emptyList<String>()
         val dir = pick.standaloneDir
         val standalone = when {
             mine.isEmpty() -> StandaloneState.NONE
@@ -250,12 +259,26 @@ object BiosPlanner {
                 if (door == null) {
                     if (closed && closedDoor == null) StandaloneState.LOCKED else StandaloneState.NO_FOLDER
                 } else {
-                    val waiting = byKey.values.map { it.first() }.mapNotNull { source ->
-                        val target = "$dir/${targetName(source).substringAfterLast('/')}"
-                        if (door.size(target) == null) BiosCopy(source.file, target, door, pick.emulator) else null
+                    // Best first: the order of the list, then anything recognised only by its contents.
+                    val best = byKey.values.map { it.first() }.sortedBy { source ->
+                        val place = source.entry?.let { set.files.indexOf(it) } ?: -1
+                        if (place < 0) Int.MAX_VALUE else place
                     }
-                    copies += waiting
-                    if (waiting.isNotEmpty()) StandaloneState.COPY else StandaloneState.PLACED
+                    val there = door.list(dir)
+                    val sizes = set.files.map { it.size }.toSet() + mine.map { it.file.length() }
+                    inEmulator = there.filterValues { it in sizes }.keys.sorted()
+                    val names = there.keys.map { it.lowercase() }
+                    val sending = when {
+                        // Every file is needed, so each missing one is sent.
+                        set.mode == "all" -> best.filter { targetName(it).substringAfterLast('/').lowercase() !in names }
+                        // One is enough. An emulator that already has a BIOS is left as it is.
+                        inEmulator.isEmpty() -> best.take(1)
+                        else -> emptyList()
+                    }
+                    copies += sending.map { source ->
+                        BiosCopy(source.file, "$dir/${targetName(source).substringAfterLast('/')}", door, pick.emulator)
+                    }
+                    if (sending.isNotEmpty()) StandaloneState.COPY else StandaloneState.PLACED
                 }
             } catch (_: Exception) {
                 // The connection dropped while looking. Nothing is planned for that folder.
@@ -286,6 +309,7 @@ object BiosPlanner {
             standalone = standalone,
             skipped = skipped,
             ownFolder = pick.standaloneDir != null || pick.chooseInApp,
+            inEmulator = inEmulator,
         )
     }
 

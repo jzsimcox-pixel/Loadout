@@ -45,6 +45,18 @@ object BiosHookup {
                 return DebugLink.run(app, "if [ -f $q ]; then wc -c < $q; else printf N; fi").trim().toLongOrNull()
             }
 
+            override fun list(dir: String): Map<String, Long> {
+                val listing = DebugLink.run(
+                    app,
+                    "cd ${DebugLink.quote(dir)} 2>/dev/null && for f in *; do " +
+                        "[ -f \"\$f\" ] && printf '%s\\t%s\\n' \"\$(wc -c < \"\$f\")\" \"\$f\"; done",
+                )
+                return listing.lines().mapNotNull { line ->
+                    val size = line.substringBefore('\t').trim().toLongOrNull() ?: return@mapNotNull null
+                    line.substringAfter('\t', "").takeIf { it.isNotEmpty() }?.let { it to size }
+                }.toMap()
+            }
+
             override fun copy(source: File, target: String) {
                 val q = DebugLink.quote(target)
                 val folder = DebugLink.quote(File(target).parent ?: throw IOException("No folder for $target"))
@@ -94,7 +106,7 @@ object BiosHookup {
             rows = BiosPlanner.plan(plain, catalog, found, home, closedDoor(context))
         }
 
-        remember(context, rows, found.groupBy { it.set.system }.mapValues { (_, files) -> files.map { it.file.name }.distinct() }, home)
+        remember(context, rows, home)
         return BiosView.Ready(rows, home.path, home.isDirectory, linked)
     }
 
@@ -102,12 +114,12 @@ object BiosHookup {
      * Saves what the settings templates need: the BIOS folder once it holds files, and the
      * BIOS a standalone emulator should use when its folder holds exactly one.
      */
-    private fun remember(context: Context, rows: List<BiosRow>, names: Map<String, List<String>>, home: File) {
+    private fun remember(context: Context, rows: List<BiosRow>, home: File) {
         if (home.isDirectory && rows.any { it.status == BiosStatus.IN_PLACE }) Prefs.saveBiosDir(context, home.path)
         for (row in rows) {
-            if (row.standalone == StandaloneState.NONE || row.standalone == StandaloneState.CHOOSE) continue
-            val only = names[row.systemId].orEmpty().singleOrNull()
-            Prefs.saveEmulatorBios(context, row.emulator, only.takeIf { row.standalone == StandaloneState.PLACED })
+            if (row.standalone == StandaloneState.PLACED || row.standalone == StandaloneState.COPY) {
+                Prefs.saveEmulatorBios(context, row.emulator, row.inEmulator.singleOrNull())
+            }
         }
     }
 

@@ -28,9 +28,9 @@ object Net {
         )
     }
 
-    fun getText(url: String): String {
+    fun getText(url: String, accept: String = "application/vnd.github+json"): String {
         val connection = open(url)
-        connection.setRequestProperty("Accept", "application/vnd.github+json")
+        connection.setRequestProperty("Accept", accept)
         try {
             check(connection)
             return connection.inputStream.bufferedReader().use { it.readText() }

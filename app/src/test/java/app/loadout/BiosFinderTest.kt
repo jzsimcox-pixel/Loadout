@@ -61,6 +61,8 @@ class BiosFinderTest {
     private class FakeDoor(val dirs: Set<String>, val files: MutableMap<String, Long> = HashMap()) : BiosDoor {
         override fun isDir(path: String) = path in dirs
         override fun size(path: String) = files[path]
+        override fun list(dir: String) =
+            files.filterKeys { it.substringBeforeLast('/') == dir }.mapKeys { it.key.substringAfterLast('/') }
         override fun copy(source: File, target: String) {
             files[target] = source.length()
         }
@@ -206,6 +208,31 @@ class BiosFinderTest {
     }
 
     @Test
+    fun anEmulatorThatNeedsOneBiosGetsOnlyTheBestOne() {
+        put("BIOS/jp.bin", bytes(2, 512))
+        put("BIOS/us.bin", bytes(1, 512))
+        val home = File(temp.root, "BIOS")
+        val dir = "/storage/emulated/0/Android/data/com.duck/files/bios"
+        val picks = listOf(pick("psx", "Duck", dir))
+        val found = scan()
+
+        val empty = FakeDoor(setOf("/storage/emulated/0/Android/data/com.duck/files"))
+        val row = BiosPlanner.plan(picks, catalog, found, home, empty).single()
+        assertEquals(2, row.found)
+        assertEquals(listOf("$dir/us.bin"), row.copies.map { it.target })
+
+        // A BIOS already there under any name means the emulator is left as it is.
+        val stocked = FakeDoor(
+            setOf("/storage/emulated/0/Android/data/com.duck/files"),
+            hashMapOf("$dir/My Own Bios.bin" to 512L, "$dir/readme.txt" to 40L),
+        )
+        val kept = BiosPlanner.plan(picks, catalog, found, home, stocked).single()
+        assertTrue(kept.copies.isEmpty())
+        assertEquals(StandaloneState.PLACED, kept.standalone)
+        assertEquals(listOf("My Own Bios.bin"), kept.inEmulator)
+    }
+
+    @Test
     fun theBundledListCoversSystemsLoadoutKnows() {
         val bundled = BiosList.parse(File("src/main/assets/bios.json").readText())
         val systems = Recipes.parse(File("src/main/assets/recipes.json").readText())
@@ -225,5 +252,7 @@ class BiosFinderTest {
             for (name in set.standalone.keys + set.optionalWith) assertTrue("$name for ${set.system}", name in names)
         }
         assertEquals("490f666e1afb15b7362b406ed1cea246", bundled.forSystem("psx")!!.files.first().md5.single())
+        // The PS2 list starts with a retail American BIOS, the one an emulator is given first.
+        assertTrue(bundled.forSystem("ps2")!!.files.first().name.matches(Regex("ps2-\\d{4}a-\\d{8}\\.bin")))
     }
 }

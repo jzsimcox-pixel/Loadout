@@ -18,6 +18,8 @@ data class AssetRule(
  * Where an emulator comes from.
  * type "github": Loadout downloads the APK from the latest release of repo on GitHub.
  * type "gitea": the same, from a Gitea or Forgejo server at host.
+ * type "direct": the project publishes its APK on its own site. Either apk is the file's fixed
+ *   address, or find is a regular expression whose first match on the page at url is the file.
  * type "page": Loadout cannot download it itself and opens url, the official download page.
  * url may also be set on the other types, as a page to fall back to when a download fails.
  */
@@ -28,9 +30,16 @@ data class Source(
     val host: String = "",
     val url: String = "",
     val assets: List<AssetRule> = emptyList(),
+    val find: String = "",
+    val apk: String = "",
 ) {
     val downloadable: Boolean
-        get() = repo.isNotBlank() && (type == "github" || (type == "gitea" && host.isNotBlank()))
+        get() = when (type) {
+            "github" -> repo.isNotBlank()
+            "gitea" -> repo.isNotBlank() && host.isNotBlank()
+            "direct" -> apk.isNotBlank() || (url.isNotBlank() && find.isNotBlank())
+            else -> false
+        }
 }
 
 /**

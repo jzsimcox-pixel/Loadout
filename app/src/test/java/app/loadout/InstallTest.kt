@@ -146,6 +146,46 @@ class BracketNameTest {
 class SourceTest {
     private val catalog = Recipes.parse(File("src/main/assets/recipes.json").readText())
 
+    private fun source(systemId: String) = catalog.byId(systemId)!!.emulator.source!!
+
+    @Test
+    fun directSourcesReadTheNewestFileOffTheOfficialPage() {
+        val retroarch = """<a href="https://buildbot.libretro.com/stable/1.22.2/android/RetroArch.apk">32</a>
+            <a href="https://buildbot.libretro.com/stable/1.22.2/android/RetroArch_aarch64.apk">64</a>"""
+        assertEquals(
+            "https://buildbot.libretro.com/stable/1.22.2/android/RetroArch_aarch64.apk",
+            app.loadout.install.DirectSource.resolve(source("nes")) { retroarch },
+        )
+        val dolphin = """<a href="https://dl.dolphin-emu.org/builds/16/67/dolphin-master-2609-329.apk">dev</a>
+            <a href="https://dl.dolphin-emu.org/releases/2609b/dolphin-2609b.apk">new</a>
+            <a href="https://dl.dolphin-emu.org/releases/2609a/dolphin-2609a.apk">old</a>"""
+        assertEquals(
+            "https://dl.dolphin-emu.org/releases/2609b/dolphin-2609b.apk",
+            app.loadout.install.DirectSource.resolve(source("gc")) { dolphin },
+        )
+        // A link written without the site's name is completed from the page's own address.
+        val ppsspp = """<a href="/files/1_20_4/ppsspp_vr.apk">vr</a><a href="/files/1_20_4/ppsspp.apk">apk</a>"""
+        val found = app.loadout.install.DirectSource.resolve(source("psp")) { ppsspp }
+        assertEquals("https://www.ppsspp.org/files/1_20_4/ppsspp.apk", found)
+        assertEquals("ppsspp.apk", app.loadout.install.DirectSource.fileName(found))
+    }
+
+    @Test
+    fun aFixedAddressNeedsNoPage() {
+        val found = app.loadout.install.DirectSource.resolve(source("psx")) { throw AssertionError("page fetched") }
+        assertEquals("https://www.duckstation.org/android/duckstation-android.apk", found)
+    }
+
+    @Test
+    fun aPageWithoutTheFileIsReportedNotGuessed() {
+        try {
+            app.loadout.install.DirectSource.resolve(source("psp")) { "<html>redesigned</html>" }
+            throw AssertionError("expected a failure")
+        } catch (error: IllegalStateException) {
+            assertTrue(error.message!!.contains("no longer lists"))
+        }
+    }
+
     @Test
     fun giteaSourcesUseTheirOwnServer() {
         val eden = catalog.byId("switch")!!.emulator

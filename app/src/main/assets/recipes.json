@@ -29,8 +29,9 @@
           "RetroArch AArch64"
         ],
         "source": {
-          "type": "page",
-          "url": "https://www.retroarch.com/?page=platforms"
+          "type": "direct",
+          "url": "https://www.retroarch.com/?page=platforms",
+          "find": "https://buildbot\\.libretro\\.com/stable/[0-9.]+/android/RetroArch_aarch64\\.apk"
         },
         "packages": [
           "com.retroarch.aarch64",
@@ -68,8 +69,9 @@
           "RetroArch AArch64"
         ],
         "source": {
-          "type": "page",
-          "url": "https://www.retroarch.com/?page=platforms"
+          "type": "direct",
+          "url": "https://www.retroarch.com/?page=platforms",
+          "find": "https://buildbot\\.libretro\\.com/stable/[0-9.]+/android/RetroArch_aarch64\\.apk"
         },
         "packages": [
           "com.retroarch.aarch64",
@@ -109,8 +111,9 @@
           "RetroArch AArch64"
         ],
         "source": {
-          "type": "page",
-          "url": "https://www.retroarch.com/?page=platforms"
+          "type": "direct",
+          "url": "https://www.retroarch.com/?page=platforms",
+          "find": "https://buildbot\\.libretro\\.com/stable/[0-9.]+/android/RetroArch_aarch64\\.apk"
         },
         "packages": [
           "com.retroarch.aarch64",
@@ -146,8 +149,9 @@
           "RetroArch AArch64"
         ],
         "source": {
-          "type": "page",
-          "url": "https://www.retroarch.com/?page=platforms"
+          "type": "direct",
+          "url": "https://www.retroarch.com/?page=platforms",
+          "find": "https://buildbot\\.libretro\\.com/stable/[0-9.]+/android/RetroArch_aarch64\\.apk"
         },
         "packages": [
           "com.retroarch.aarch64",
@@ -183,8 +187,9 @@
           "RetroArch AArch64"
         ],
         "source": {
-          "type": "page",
-          "url": "https://www.retroarch.com/?page=platforms"
+          "type": "direct",
+          "url": "https://www.retroarch.com/?page=platforms",
+          "find": "https://buildbot\\.libretro\\.com/stable/[0-9.]+/android/RetroArch_aarch64\\.apk"
         },
         "packages": [
           "com.retroarch.aarch64",
@@ -222,8 +227,9 @@
           "RetroArch AArch64"
         ],
         "source": {
-          "type": "page",
-          "url": "https://www.retroarch.com/?page=platforms"
+          "type": "direct",
+          "url": "https://www.retroarch.com/?page=platforms",
+          "find": "https://buildbot\\.libretro\\.com/stable/[0-9.]+/android/RetroArch_aarch64\\.apk"
         },
         "packages": [
           "com.retroarch.aarch64",
@@ -259,8 +265,9 @@
           "RetroArch AArch64"
         ],
         "source": {
-          "type": "page",
-          "url": "https://www.retroarch.com/?page=platforms"
+          "type": "direct",
+          "url": "https://www.retroarch.com/?page=platforms",
+          "find": "https://buildbot\\.libretro\\.com/stable/[0-9.]+/android/RetroArch_aarch64\\.apk"
         },
         "packages": [
           "com.retroarch.aarch64",
@@ -297,8 +304,9 @@
           "RetroArch AArch64"
         ],
         "source": {
-          "type": "page",
-          "url": "https://www.retroarch.com/?page=platforms"
+          "type": "direct",
+          "url": "https://www.retroarch.com/?page=platforms",
+          "find": "https://buildbot\\.libretro\\.com/stable/[0-9.]+/android/RetroArch_aarch64\\.apk"
         },
         "packages": [
           "com.retroarch.aarch64",
@@ -334,8 +342,9 @@
           "RetroArch AArch64"
         ],
         "source": {
-          "type": "page",
-          "url": "https://www.retroarch.com/?page=platforms"
+          "type": "direct",
+          "url": "https://www.retroarch.com/?page=platforms",
+          "find": "https://buildbot\\.libretro\\.com/stable/[0-9.]+/android/RetroArch_aarch64\\.apk"
         },
         "packages": [
           "com.retroarch.aarch64",
@@ -374,8 +383,9 @@
           "RetroArch AArch64"
         ],
         "source": {
-          "type": "page",
-          "url": "https://www.retroarch.com/?page=platforms"
+          "type": "direct",
+          "url": "https://www.retroarch.com/?page=platforms",
+          "find": "https://buildbot\\.libretro\\.com/stable/[0-9.]+/android/RetroArch_aarch64\\.apk"
         },
         "packages": [
           "com.retroarch.aarch64",
@@ -412,8 +422,9 @@
           "RetroArch AArch64"
         ],
         "source": {
-          "type": "page",
-          "url": "https://www.retroarch.com/?page=platforms"
+          "type": "direct",
+          "url": "https://www.retroarch.com/?page=platforms",
+          "find": "https://buildbot\\.libretro\\.com/stable/[0-9.]+/android/RetroArch_aarch64\\.apk"
         },
         "packages": [
           "com.retroarch.aarch64",
@@ -448,8 +459,9 @@
           "RetroArch AArch64"
         ],
         "source": {
-          "type": "page",
-          "url": "https://www.retroarch.com/?page=platforms"
+          "type": "direct",
+          "url": "https://www.retroarch.com/?page=platforms",
+          "find": "https://buildbot\\.libretro\\.com/stable/[0-9.]+/android/RetroArch_aarch64\\.apk"
         },
         "packages": [
           "com.retroarch.aarch64",
@@ -481,8 +493,9 @@
       "emulator": {
         "name": "DuckStation",
         "source": {
-          "type": "page",
-          "url": "https://www.duckstation.org/android/"
+          "type": "direct",
+          "url": "https://www.duckstation.org/android/",
+          "apk": "https://www.duckstation.org/android/duckstation-android.apk"
         }
       },
       "alternates": [
@@ -497,8 +510,9 @@
             "RetroArch AArch64"
           ],
           "source": {
-            "type": "page",
-            "url": "https://www.retroarch.com/?page=platforms"
+            "type": "direct",
+            "url": "https://www.retroarch.com/?page=platforms",
+            "find": "https://buildbot\\.libretro\\.com/stable/[0-9.]+/android/RetroArch_aarch64\\.apk"
           },
           "packages": [
             "com.retroarch.aarch64",
@@ -536,8 +550,9 @@
           "RetroArch AArch64"
         ],
         "source": {
-          "type": "page",
-          "url": "https://www.retroarch.com/?page=platforms"
+          "type": "direct",
+          "url": "https://www.retroarch.com/?page=platforms",
+          "find": "https://buildbot\\.libretro\\.com/stable/[0-9.]+/android/RetroArch_aarch64\\.apk"
         },
         "packages": [
           "com.retroarch.aarch64",
@@ -659,8 +674,9 @@
           "Dolphin Emulator"
         ],
         "source": {
-          "type": "page",
-          "url": "https://dolphin-emu.org/download/"
+          "type": "direct",
+          "url": "https://dolphin-emu.org/download/",
+          "find": "https://dl\\.dolphin-emu\\.org/releases/[0-9a-z]+/dolphin-[0-9a-z]+\\.apk"
         }
       },
       "alternates": [],
@@ -689,8 +705,9 @@
           "Dolphin Emulator"
         ],
         "source": {
-          "type": "page",
-          "url": "https://dolphin-emu.org/download/"
+          "type": "direct",
+          "url": "https://dolphin-emu.org/download/",
+          "find": "https://dl\\.dolphin-emu\\.org/releases/[0-9a-z]+/dolphin-[0-9a-z]+\\.apk"
         }
       },
       "alternates": [],
@@ -717,8 +734,9 @@
           "PPSSPP Gold"
         ],
         "source": {
-          "type": "page",
-          "url": "https://www.ppsspp.org/download/"
+          "type": "direct",
+          "url": "https://www.ppsspp.org/download/",
+          "find": "(https://www\\.ppsspp\\.org)?/files/[0-9_]+/ppsspp\\.apk"
         }
       },
       "alternates": [],
@@ -880,8 +898,9 @@
             "RetroArch AArch64"
           ],
           "source": {
-            "type": "page",
-            "url": "https://www.retroarch.com/?page=platforms"
+            "type": "direct",
+            "url": "https://www.retroarch.com/?page=platforms",
+            "find": "https://buildbot\\.libretro\\.com/stable/[0-9.]+/android/RetroArch_aarch64\\.apk"
           },
           "packages": [
             "com.retroarch.aarch64",
@@ -905,7 +924,12 @@
         "iso"
       ],
       "emulator": {
-        "name": "hakuX"
+        "name": "hakuX",
+        "source": {
+          "type": "github",
+          "repo": "rfandango/hakuX",
+          "assets": []
+        }
       },
       "alternates": [],
       "support": "install-first",

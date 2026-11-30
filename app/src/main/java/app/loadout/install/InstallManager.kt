@@ -176,13 +176,19 @@ object InstallManager {
                     return@launch
                 }
 
-                val release = GitHubReleases.parse(Net.getText(GitHubReleases.latestUrl(source)))
-                val asset = GitHubReleases.pickAsset(release.assets, source.assets, Build.VERSION.SDK_INT)
-                    ?: throw IllegalStateException("The latest release has no download that fits this device.")
+                val (fileName, address) = if (source.type == "direct") {
+                    val found = DirectSource.resolve(source) { Net.getText(it, "text/html,*/*") }
+                    DirectSource.fileName(found) to found
+                } else {
+                    val release = GitHubReleases.parse(Net.getText(GitHubReleases.latestUrl(source)))
+                    val asset = GitHubReleases.pickAsset(release.assets, source.assets, Build.VERSION.SDK_INT)
+                        ?: throw IllegalStateException("The latest release has no download that fits this device.")
+                    asset.name to asset.url
+                }
 
                 set(emulator.name, InstallState.Downloading(0))
-                val file = File(File(app.cacheDir, "downloads"), asset.name)
-                Net.download(asset.url, file) { percent ->
+                val file = File(File(app.cacheDir, "downloads"), fileName)
+                Net.download(address, file) { percent ->
                     set(emulator.name, InstallState.Downloading(percent))
                 }
 

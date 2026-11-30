@@ -55,3 +55,20 @@ object GitHubReleases {
         return apks.firstOrNull { arm64.containsMatchIn(it.name) } ?: apks.first()
     }
 }
+
+/** Finds the APK of an emulator that is published on its project's own site. */
+object DirectSource {
+    /**
+     * Returns the file's address. fetchPage is only called when the address has to be read
+     * off the download page, where the newest build is listed first.
+     */
+    fun resolve(source: Source, fetchPage: (String) -> String): String {
+        if (source.apk.isNotBlank()) return source.apk
+        val match = Regex(source.find).find(fetchPage(source.url))?.value
+            ?: throw IllegalStateException("The official download page no longer lists an Android file Loadout recognises.")
+        return java.net.URL(java.net.URL(source.url), match).toString()
+    }
+
+    fun fileName(address: String): String =
+        address.substringBefore('?').substringAfterLast('/').ifBlank { "download.apk" }
+}

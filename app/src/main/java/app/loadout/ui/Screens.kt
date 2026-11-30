@@ -82,7 +82,7 @@ import app.loadout.storage.StandaloneState
 import app.loadout.storage.Storage
 import app.loadout.storage.VolumeScan
 
-internal val ScreenPadding = PaddingValues(horizontal = 28.dp, vertical = 16.dp)
+internal val ScreenPadding = PaddingValues(horizontal = 24.dp, vertical = 16.dp)
 
 @Composable
 internal fun TopBar(left: String, right: String) {
@@ -91,7 +91,7 @@ internal fun TopBar(left: String, right: String) {
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Label(left, size = 18.sp, weight = FontWeight.Bold)
+        Label(left, size = 22.sp, weight = FontWeight.Bold)
         Label(right, size = 13.sp, color = Palette.Muted)
     }
 }
@@ -147,7 +147,7 @@ fun DetectScreen(
             .padding(ScreenPadding),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        TopBar("Loadout", "Step 1 · Detect")
+        TopBar("Device", "")
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -689,7 +689,6 @@ fun ReviewScreen(
     emulatorFor: (SystemRecipe) -> Emulator,
     onOpen: (String) -> Unit,
     onFoldersCreated: () -> Unit,
-    onTools: () -> Unit,
     onBack: () -> Unit,
 ) {
     val scan = volume?.card
@@ -793,7 +792,6 @@ fun ReviewScreen(
                 if (missing.isNotEmpty()) {
                     ActionButton(text = "Create ${missing.size} missing folders", onClick = { confirming = true })
                 }
-                ActionButton(text = "Setup tools", onClick = onTools, primary = missing.isEmpty())
                 ActionButton(text = "Back", onClick = onBack)
             }
         }
@@ -1085,10 +1083,10 @@ fun ToolsScreen(tools: List<Triple<String, String, () -> Unit>>, message: String
             .padding(ScreenPadding),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        TopBar("Setup tools", "Loadout")
+        TopBar("Options", "")
         Label(
             message
-                ?: "Each tool shows what it would do before it changes anything. Work down the list on a new device, or open one on its own.",
+                ?: "Choices that shape what the other screens do, and a way to carry this setup to another device.",
             size = 13.sp,
             color = if (message != null) Palette.Text else Palette.Muted,
         )
@@ -1112,7 +1110,7 @@ fun ToolsScreen(tools: List<Triple<String, String, () -> Unit>>, message: String
             }
         }
         BottomBar {
-            KeyHint("A", "Open")
+            KeyHint("A", "Switch or run")
             KeyHint("B", "Back")
             Spacer(Modifier.weight(1f))
             ActionButton(text = "Back", onClick = onBack)

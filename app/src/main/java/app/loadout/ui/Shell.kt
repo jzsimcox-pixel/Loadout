@@ -1,0 +1,245 @@
+package app.loadout.ui
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.loadout.R
+
+/** The parts of the app the sidebar opens. */
+enum class Section(val title: String) {
+    DEVICE("Device"),
+    SYSTEMS("Systems"),
+    SETUP("Your setup"),
+    ESDE("ES-DE"),
+    BIOS("BIOS files"),
+    SETTINGS("Emulator settings"),
+    BACKUP("Back up"),
+    DRIVERS("Drivers"),
+    UPDATES("Updates"),
+    OPTIONS("Options"),
+}
+
+/** Loadout's mark, the same drawing as the app icon, on a small tile. */
+@Composable
+fun Logo(size: Dp = 36.dp) {
+    val shape = RoundedCornerShape(size * 0.28f)
+    Box(
+        modifier = Modifier
+            .size(size)
+            .clip(shape)
+            .background(Palette.Bg)
+            .border(1.dp, Palette.Raised, shape),
+        contentAlignment = Alignment.Center,
+    ) {
+        // The icon's drawing leaves a wide margin for launchers to crop, so it is shown enlarged.
+        Image(
+            painter = painterResource(R.drawable.ic_launcher_foreground),
+            contentDescription = "Loadout",
+            modifier = Modifier.requiredSize(size * 1.7f),
+            colorFilter = ColorFilter.tint(Palette.Accent),
+        )
+    }
+}
+
+/** A plain line icon for each section. */
+@Composable
+private fun SectionIcon(section: Section, color: Color, size: Dp = 18.dp) {
+    Canvas(Modifier.size(size)) {
+        val s = this.size.minDimension
+        val w = s * 0.1f
+        val line = Stroke(width = w, cap = StrokeCap.Round)
+        fun box(x: Float, y: Float, width: Float, height: Float, r: Float = 0.08f) = drawRoundRect(
+            color = color,
+            topLeft = Offset(s * x, s * y),
+            size = Size(s * width, s * height),
+            cornerRadius = CornerRadius(s * r, s * r),
+            style = line,
+        )
+        fun stroke(x1: Float, y1: Float, x2: Float, y2: Float) =
+            drawLine(color, Offset(s * x1, s * y1), Offset(s * x2, s * y2), w, StrokeCap.Round)
+        fun dot(x: Float, y: Float, r: Float = 0.07f) = drawCircle(color, s * r, Offset(s * x, s * y))
+        when (section) {
+            Section.DEVICE -> {
+                box(0.06f, 0.28f, 0.88f, 0.44f, 0.14f)
+                box(0.34f, 0.38f, 0.32f, 0.24f, 0.04f)
+            }
+            Section.SYSTEMS -> {
+                box(0.10f, 0.10f, 0.32f, 0.32f)
+                box(0.58f, 0.10f, 0.32f, 0.32f)
+                box(0.10f, 0.58f, 0.32f, 0.32f)
+                box(0.58f, 0.58f, 0.32f, 0.32f)
+            }
+            Section.SETUP -> {
+                for (y in listOf(0.22f, 0.50f, 0.78f)) {
+                    dot(0.14f, y)
+                    stroke(0.36f, y, 0.90f, y)
+                }
+            }
+            Section.ESDE -> {
+                box(0.08f, 0.14f, 0.84f, 0.54f)
+                stroke(0.50f, 0.68f, 0.50f, 0.88f)
+                stroke(0.32f, 0.88f, 0.68f, 0.88f)
+            }
+            Section.BIOS -> {
+                box(0.24f, 0.24f, 0.52f, 0.52f)
+                for (p in listOf(0.38f, 0.62f)) {
+                    stroke(p, 0.06f, p, 0.24f)
+                    stroke(p, 0.76f, p, 0.94f)
+                    stroke(0.06f, p, 0.24f, p)
+                    stroke(0.76f, p, 0.94f, p)
+                }
+            }
+            Section.SETTINGS -> {
+                val knobs = listOf(0.22f to 0.66f, 0.50f to 0.34f, 0.78f to 0.58f)
+                for ((y, x) in knobs) {
+                    stroke(0.10f, y, 0.90f, y)
+                    dot(x, y, 0.10f)
+                }
+            }
+            Section.BACKUP -> {
+                box(0.12f, 0.12f, 0.76f, 0.76f)
+                box(0.30f, 0.12f, 0.36f, 0.24f, 0.03f)
+                box(0.30f, 0.56f, 0.40f, 0.32f, 0.03f)
+            }
+            Section.DRIVERS -> {
+                stroke(0.50f, 0.12f, 0.90f, 0.34f)
+                stroke(0.90f, 0.34f, 0.50f, 0.56f)
+                stroke(0.50f, 0.56f, 0.10f, 0.34f)
+                stroke(0.10f, 0.34f, 0.50f, 0.12f)
+                stroke(0.10f, 0.60f, 0.50f, 0.84f)
+                stroke(0.50f, 0.84f, 0.90f, 0.60f)
+            }
+            Section.UPDATES -> {
+                drawArc(
+                    color = color,
+                    startAngle = -20f,
+                    sweepAngle = 300f,
+                    useCenter = false,
+                    topLeft = Offset(s * 0.14f, s * 0.14f),
+                    size = Size(s * 0.72f, s * 0.72f),
+                    style = line,
+                )
+                stroke(0.86f, 0.12f, 0.86f, 0.40f)
+                stroke(0.86f, 0.40f, 0.58f, 0.40f)
+            }
+            Section.OPTIONS -> {
+                box(0.08f, 0.14f, 0.84f, 0.28f, 0.14f)
+                dot(0.70f, 0.28f, 0.08f)
+                box(0.08f, 0.58f, 0.84f, 0.28f, 0.14f)
+                dot(0.30f, 0.72f, 0.08f)
+            }
+        }
+    }
+}
+
+@Composable
+private fun NavItem(section: Section, selected: Boolean, onClick: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(10.dp)
+    val ink = if (selected) Palette.OnAccent else Palette.Soft
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(40.dp)
+            .onFocusChanged { focused = it.isFocused }
+            .clip(shape)
+            .background(if (selected) Palette.Accent else Color.Transparent)
+            .border(2.dp, if (focused) Palette.Text else Color.Transparent, shape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        SectionIcon(section, ink)
+        Label(section.title, size = 14.sp, color = ink, weight = if (selected) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1)
+    }
+}
+
+/**
+ * The frame every screen sits in: a sidebar listing the app's sections, with the current
+ * one marked, and the screen itself beside it.
+ */
+@Composable
+fun Shell(device: String, current: Section, onOpen: (Section) -> Unit, content: @Composable () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxSize()
+            .background(Palette.Bg),
+    ) {
+        Column(
+            modifier = Modifier
+                .width(196.dp)
+                .fillMaxHeight()
+                .background(Palette.Side)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 12.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Row(
+                modifier = Modifier.padding(start = 6.dp, end = 6.dp, bottom = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Logo()
+                Column {
+                    Label("Loadout", size = 16.sp, weight = FontWeight.Bold, maxLines = 1)
+                    Label(device, size = 11.sp, color = Palette.Muted, maxLines = 1)
+                }
+            }
+            for (section in Section.entries) {
+                NavItem(section, selected = section == current, onClick = { onOpen(section) })
+            }
+        }
+        Box(
+            Modifier
+                .width(1.dp)
+                .fillMaxHeight()
+                .background(Palette.Border),
+        )
+        Box(
+            Modifier
+                .weight(1f)
+                .fillMaxHeight(),
+        ) {
+            content()
+        }
+    }
+}

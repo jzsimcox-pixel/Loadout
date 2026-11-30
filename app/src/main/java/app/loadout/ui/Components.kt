@@ -179,3 +179,97 @@ fun KeyHint(key: String, action: String) {
         Label(action, size = 13.sp, color = Palette.Muted)
     }
 }
+
+/** A square that is filled and ticked when on, and an empty outline when off. */
+@Composable
+fun TickBox(on: Boolean, size: Dp = 20.dp) {
+    val shape = RoundedCornerShape(6.dp)
+    Box(
+        modifier = Modifier
+            .size(size)
+            .clip(shape)
+            .background(if (on) Palette.Accent else Color.Transparent)
+            .border(2.dp, if (on) Palette.Accent else Palette.Box, shape),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (on) CheckMark(color = Palette.OnAccent, size = size * 0.72f)
+    }
+}
+
+/** A row of choices where exactly one is chosen, such as "SD card" or "This handheld". */
+@Composable
+fun Segmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit, track: Color = Palette.Surface) {
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(10.dp))
+            .background(track)
+            .padding(3.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        options.forEachIndexed { index, option ->
+            var focused by remember { mutableStateOf(false) }
+            val shape = RoundedCornerShape(8.dp)
+            val chosen = index == selected
+            Box(
+                modifier = Modifier
+                    .height(34.dp)
+                    .onFocusChanged { focused = it.isFocused }
+                    .clip(shape)
+                    .background(if (chosen) Palette.Raised else Color.Transparent)
+                    .border(2.dp, if (focused) Palette.Text else Color.Transparent, shape)
+                    .clickable { onSelect(index) }
+                    .padding(horizontal = 14.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Label(
+                    option,
+                    size = 13.sp,
+                    color = if (chosen) Palette.Text else Palette.Soft,
+                    weight = if (chosen) FontWeight.SemiBold else FontWeight.Medium,
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}
+
+/** A small button that stays on or off, used to pick single emulators out of a group. */
+@Composable
+fun Chip(text: String, on: Boolean, onClick: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(8.dp)
+    Row(
+        modifier = Modifier
+            .height(36.dp)
+            .onFocusChanged { focused = it.isFocused }
+            .clip(shape)
+            .background(if (on) Palette.SurfaceOn else Color.Transparent)
+            .border(if (focused) 2.dp else 1.dp, if (focused) Palette.Text else if (on) Palette.Accent else Palette.BorderStrong, shape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (on) CheckMark(color = Palette.Accent, size = 12.dp)
+        Label(text, size = 12.sp, color = if (on) Palette.Text else Palette.Muted, weight = FontWeight.Medium, maxLines = 1)
+    }
+}
+
+/** A bar showing how much of something is used. It turns to the warning colour when over. */
+@Composable
+fun Meter(fraction: Float, over: Boolean, modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .height(8.dp)
+            .clip(RoundedCornerShape(4.dp))
+            .background(Palette.Bg),
+    ) {
+        Box(
+            Modifier
+                .fillMaxWidth(fraction.coerceIn(0.02f, 1f))
+                .height(8.dp)
+                .clip(RoundedCornerShape(4.dp))
+                .background(if (over) Palette.Warn else Palette.Accent),
+        )
+    }
+}

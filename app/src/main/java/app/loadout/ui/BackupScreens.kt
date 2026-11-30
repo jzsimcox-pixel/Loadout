@@ -1,13 +1,20 @@
 package app.loadout.ui
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -17,10 +24,19 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.loadout.install.BackupHookup
@@ -49,6 +65,60 @@ private fun names(list: List<String>, limit: Int = 8): String =
 
 // ---------------------------------------------------------------- Back up
 
+/** One kind of file as a card with a tick box. onMore opens or closes its list of parts. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun TickRow(
+    on: Boolean,
+    title: String,
+    detail: String,
+    files: String,
+    size: String,
+    onClick: () -> Unit,
+    onMore: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
+    var focused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(12.dp)
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(46.dp)
+            .onFocusChanged { focused = it.isFocused }
+            .onKeyEvent { event ->
+                if (onMore != null && event.key == Key.ButtonX && event.type == KeyEventType.KeyUp) {
+                    onMore()
+                    true
+                } else {
+                    false
+                }
+            }
+            .clip(shape)
+            .background(Palette.Surface)
+            .border(2.dp, if (focused) Palette.Text else Color.Transparent, shape)
+            .combinedClickable(onClick = onClick, onLongClick = onMore)
+            .padding(horizontal = 14.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        TickBox(on)
+        Label(title, size = 14.sp, weight = FontWeight.SemiBold, maxLines = 1)
+        Label(detail, size = 12.sp, color = Palette.Muted, maxLines = 1, modifier = Modifier.weight(1f))
+        Label(files, size = 12.sp, color = Palette.Muted, maxLines = 1)
+        Box(Modifier.width(72.dp), contentAlignment = Alignment.CenterEnd) {
+            Label(size, size = 14.sp, color = if (on) Palette.Text else Palette.Muted, weight = FontWeight.SemiBold, maxLines = 1)
+        }
+    }
+}
+
+private fun kindDetail(kind: BackupKind, parts: Int, onCard: Boolean): String = when (kind) {
+    BackupKind.SAVES -> "Memory cards and in-game saves"
+    BackupKind.STATES -> plural(parts, "emulator", "emulators")
+    BackupKind.SETTINGS -> "Controls, graphics and per-game settings"
+    BackupKind.BIOS -> "Only what isn't on ${if (onCard) "the card" else "this handheld"} yet"
+    BackupKind.OTHER -> "Installed updates and add-on content"
+}
+
 /**
  * place: which of the view's places the backup goes to. off: the kinds left out.
  * offParts: single emulators (or BIOS files) left out of a kind that is otherwise included.
@@ -62,7 +132,7 @@ fun BackupScreen(
     offParts: Set<String>,
     working: String?,
     message: String?,
-    onPlace: () -> Unit,
+    onPlace: (Int) -> Unit,
     onToggle: (BackupKind) -> Unit,
     onTogglePart: (BackupKind, String) -> Unit,
     onBackUp: () -> Unit,
@@ -76,9 +146,17 @@ fun BackupScreen(
     val chosen = BackupPlanner.chosen(groups, off, offParts)
     val bytes = chosen.sumOf { it.size }
     val files = chosen.size
+    val free = target?.free ?: 0L
+    // A little room is kept spare, so the card is never filled to the last byte.
+    val over = target != null && bytes + 50_000_000L > free
     val needsLink = ready != null && !ready.linked && ready.plan.locked.isNotEmpty()
+    // 0 is the Back up tab, 1 the Restore tab.
+    var tab by remember { mutableStateOf(0) }
+    // The kinds whose list of emulators is open.
+    var opened by remember { mutableStateOf(emptySet<String>()) }
     val firstFocus = remember { FocusRequester() }
-    LaunchedEffect(view) { requestFocusSafely(firstFocus) }
+    LaunchedEffect(view, tab) { requestFocusSafely(firstFocus) }
+    val nothingToFocus = ready == null || (tab == 0 && groups.isEmpty()) || (tab == 1 && ready.backups.isEmpty())
 
     Column(
         modifier = Modifier
@@ -87,65 +165,99 @@ fun BackupScreen(
             .padding(ScreenPadding),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        TopBar("Back up and restore", if (ready != null) "${sizeText(bytes)} chosen" else "")
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Label(if (tab == 0) "Back up" else "Restore", size = 22.sp, weight = FontWeight.Bold)
+            Segmented(listOf("Back up", "Restore"), tab, { if (working == null) tab = it })
+        }
         Label(
             text = working ?: message ?: when (view) {
                 BackupView.Loading -> "Looking through your emulators' folders…"
-                BackupView.NoAccess -> "Loadout needs file access to back anything up. Grant it on the first screen."
+                BackupView.NoAccess -> "Loadout needs file access to back anything up. Grant it on the Device screen."
                 BackupView.NoMap -> "Loadout couldn't read its list of emulator folders, so it won't copy anything."
                 is BackupView.Ready ->
                     (if (view.linked) "Wireless debugging is connected. " else "") +
-                        "Close the emulators first, so their files are complete. Everything is copied into a new folder; " +
-                        "the originals stay where they are. Games are not included. Press A on a row to include it or leave it out."
+                        if (tab == 0) {
+                            "Close the emulators first. Everything is copied into a new folder and the originals stay put. Games are not included."
+                        } else {
+                            "Backups found on this handheld and its card. Open one to see what it would put back."
+                        }
             },
             size = 13.sp,
             color = if (working != null || message != null) Palette.Text else Palette.Muted,
         )
+        if (tab == 0 && ready != null && target != null) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(Palette.Surface)
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Label("Save to", size = 13.sp, color = Palette.Muted)
+                    Segmented(ready.places.map { it.label }, place, { if (working == null) onPlace(it) }, track = Palette.Bg)
+                }
+                Column(modifier = Modifier.width(280.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Label(
+                            if (over) "${sizeText(bytes)} won't fit" else "${sizeText(bytes)} chosen",
+                            size = 13.sp,
+                            color = if (over) Palette.Warn else Palette.Text,
+                            weight = FontWeight.SemiBold,
+                            maxLines = 1,
+                        )
+                        Label("${sizeText(free)} free", size = 12.sp, color = Palette.Muted, maxLines = 1)
+                    }
+                    Meter(if (free > 0) bytes.toFloat() / free.toFloat() else 1f, over, Modifier.fillMaxWidth())
+                }
+            }
+        }
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
-                .clip(RoundedCornerShape(14.dp))
-                .background(Palette.Surface)
-                .border(1.dp, Palette.Border, RoundedCornerShape(14.dp))
-                .padding(horizontal = 8.dp, vertical = 4.dp)
                 .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            if (ready != null && target != null) {
-                SetupRow(
-                    name = "Save to",
-                    value = "${target.label} · ${sizeText(target.free)} free" + if (ready.places.size > 1) " · A to switch" else "",
-                    onClick = { if (working == null) onPlace() },
-                    modifier = Modifier.focusRequester(firstFocus),
-                )
-                Detail("${target.root.path}/Loadout/Backup", maxLines = 1)
-                for (group in groups) {
+            if (tab == 0 && ready != null && target != null) {
+                groups.forEachIndexed { index, group ->
                     val on = group.kind.id !in off
                     val mine = chosen.filter { it.kind == group.kind }
-                    SetupRow(
-                        name = group.kind.title,
-                        value = if (on) {
-                            "${plural(mine.size, "file", "files")} · ${sizeText(mine.sumOf { it.size })} · A to leave out"
-                        } else {
-                            "left out · ${sizeText(group.bytes)} · A to include"
-                        },
+                    val parts = group.parts
+                    TickRow(
+                        on = on,
+                        title = group.kind.title,
+                        detail = kindDetail(group.kind, parts.size, target.removable),
+                        files = plural(if (on) mine.size else group.items.size, "file", "files"),
+                        size = sizeText(if (on) mine.sumOf { it.size } else group.bytes),
                         onClick = { if (working == null) onToggle(group.kind) },
+                        onMore = {
+                            if (on) opened = if (group.kind.id in opened) opened - group.kind.id else opened + group.kind.id
+                        },
+                        modifier = if (index == 0) Modifier.focusRequester(firstFocus) else Modifier,
                     )
-                    when (group.kind) {
-                        BackupKind.BIOS -> Detail("Files that are not on ${if (target.removable) "the card" else "this handheld"} yet.")
-                        BackupKind.OTHER -> Detail("Everything else in the emulators' folders, such as installed updates and add-on content.")
-                        else -> {}
-                    }
-                    // A kind that is included opens up, so single emulators can be left out of it.
-                    if (on) {
-                        for (part in group.parts) {
-                            val included = BackupPlanner.partKey(group.kind, part.name) !in offParts
-                            SetupRow(
-                                name = part.name,
-                                value = if (included) "${sizeText(part.bytes)} · ${plural(part.files, "file", "files")}" else "left out · A to include",
-                                onClick = { if (working == null) onTogglePart(group.kind, part.name) },
-                                modifier = Modifier.padding(start = 20.dp),
-                            )
+                    // An included kind opens up, so single emulators can be left out of it.
+                    if (on && group.kind.id in opened) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState())
+                                .padding(start = 46.dp, bottom = 4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            for (part in parts) {
+                                Chip(
+                                    text = "${part.name} · ${sizeText(part.bytes)}",
+                                    on = BackupPlanner.partKey(group.kind, part.name) !in offParts,
+                                    onClick = { if (working == null) onTogglePart(group.kind, part.name) },
+                                )
+                            }
                         }
                     }
                 }
@@ -155,28 +267,47 @@ fun BackupScreen(
                 if (ready.plan.nothing.isNotEmpty()) Detail("Nothing found for: ${names(ready.plan.nothing)}")
                 if (ready.plan.locked.isNotEmpty()) Detail("Closed by Android, needs wireless debugging: ${names(ready.plan.locked)}")
                 for (note in ready.plan.notes) Detail(note)
-                for (backup in ready.backups) {
-                    val entries = backup.manifest.entries
-                    SetupRow(
-                        name = "Restore the ${backup.manifest.device} backup",
-                        value = "${backup.manifest.savedOn} · ${plural(entries.sumOf { it.files }, "file", "files")} · A to open",
-                        onClick = { if (working == null) onRestore(backup) },
-                    )
-                    Detail(backup.dir.path, maxLines = 1)
+            }
+            if (tab == 1 && ready != null) {
+                if (ready.backups.isEmpty()) {
+                    Label("No backups found on this handheld or its card.", size = 14.sp, color = Palette.Muted, modifier = Modifier.padding(12.dp))
+                } else {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(Palette.Surface)
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                    ) {
+                        ready.backups.forEachIndexed { index, backup ->
+                            SetupRow(
+                                name = "${backup.manifest.device} · ${backup.manifest.savedOn}",
+                                value = "${plural(backup.manifest.entries.sumOf { it.files }, "file", "files")} · A to open",
+                                onClick = { if (working == null) onRestore(backup) },
+                                modifier = if (index == 0) Modifier.focusRequester(firstFocus) else Modifier,
+                            )
+                            Detail(backup.dir.path, maxLines = 1)
+                        }
+                    }
                 }
             }
         }
         BottomBar {
-            KeyHint("A", "Include or leave out")
+            if (tab == 0) {
+                KeyHint("A", "Tick or untick")
+                KeyHint("X", "Pick emulators (or hold)")
+            } else {
+                KeyHint("A", "Open")
+            }
             KeyHint("B", "Back")
             Spacer(Modifier.weight(1f))
             if (working == null) {
                 if (needsLink) ActionButton(text = "Set up wireless debugging", onClick = onSetUpLink, primary = files == 0)
-                if (files > 0) ActionButton(text = "Back up ${sizeText(bytes)}", onClick = onBackUp, primary = true)
+                if (tab == 0 && files > 0) ActionButton(text = "Back up ${sizeText(bytes)}", onClick = onBackUp, primary = true)
                 ActionButton(
                     text = "Back",
                     onClick = onBack,
-                    modifier = if (ready == null) Modifier.focusRequester(firstFocus) else Modifier,
+                    modifier = if (nothingToFocus) Modifier.focusRequester(firstFocus) else Modifier,
                 )
             }
         }

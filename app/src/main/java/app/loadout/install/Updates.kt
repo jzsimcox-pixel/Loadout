@@ -27,7 +27,8 @@ enum class UpdateStatus {
 
 /**
  * managedBy: who updates it when that is not Loadout. detail: the reason a check failed.
- * latest: the newest release's name, when the check reached the project.
+ * latest: what identifies the newest release, when the check reached the project, and
+ * latestName: that release's version as a person would write it, when it has one.
  */
 data class UpdateRow(
     val emulator: Emulator,
@@ -37,6 +38,7 @@ data class UpdateRow(
     val managedBy: String? = null,
     val detail: String? = null,
     val latest: String? = null,
+    val latestName: String? = null,
 )
 
 sealed interface UpdatesView {
@@ -57,6 +59,30 @@ object Updates {
             source.type == "direct" -> DirectSource.resolve(source) { fetchText(it, "text/html,*/*") }
             else -> GitHubReleases.parse(fetchText(GitHubReleases.latestUrl(source), "application/vnd.github+json")).tag
         }
+
+    private val versionPart = Regex("^v?\\d[\\w.+-]*$", RegexOption.IGNORE_CASE)
+
+    /**
+     * The newest release's version in words. A release tag is already that. A download address
+     * that carries the version gives it up as the first part that looks like one, and a file
+     * at a fixed address has no version to show.
+     */
+    fun releaseName(latest: String, fingerprinted: Boolean = false): String? = when {
+        fingerprinted -> null
+        !latest.startsWith("http") -> latest
+        else -> latest.substringAfter("://").split('/').drop(1).firstOrNull { versionPart.matches(it) }
+    }
+
+    /**
+     * Whether an installed app's version is that release. "1.22.2_GIT" is release "1.22.2" and
+     * "1.3.0" is release "v1.3.0", but "1.7.40" is not release "1.7.4".
+     */
+    fun sameVersion(installed: String, release: String): Boolean {
+        val have = installed.trim().lowercase().removePrefix("v")
+        val want = release.trim().lowercase().removePrefix("v")
+        if (want.isEmpty() || !want.first().isDigit()) return false
+        return have == want || (have.startsWith(want) && !have[want.length].isLetterOrDigit() && have[want.length] != '.')
+    }
 
     fun compare(known: String?, latest: String): UpdateStatus = when (known) {
         null -> UpdateStatus.UNCHECKED
@@ -80,7 +106,16 @@ object Updates {
                 source == null || !source.downloadable -> UpdateRow(emulator, name, installed.version, UpdateStatus.NO_SOURCE)
                 else -> try {
                     val latest = latest(source, { url, accept -> Net.getText(url, accept) }, { Net.fingerprint(it) })
-                    UpdateRow(emulator, name, installed.version, compare(Prefs.loadRelease(context, emulator.name), latest), latest = latest)
+                    val fingerprinted = source.type == "direct" && !DirectSource.addressNamesVersion(source)
+                    val latestName = releaseName(latest, fingerprinted)
+                    var known = Prefs.loadRelease(context, emulator.name)
+                    // Installed before Loadout kept track, but its version says it is the newest
+                    // release, so there is nothing to download to find that out.
+                    if (known == null && latestName != null && sameVersion(installed.version, latestName)) {
+                        Prefs.saveRelease(context, emulator.name, latest)
+                        known = latest
+                    }
+                    UpdateRow(emulator, name, installed.version, compare(known, latest), latest = latest, latestName = latestName)
                 } catch (error: Exception) {
                     UpdateRow(emulator, name, installed.version, UpdateStatus.FAILED, detail = error.message)
                 }

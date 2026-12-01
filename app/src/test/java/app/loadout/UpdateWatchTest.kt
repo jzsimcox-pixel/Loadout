@@ -5,6 +5,7 @@ import app.loadout.install.UpdateRow
 import app.loadout.install.UpdateStatus
 import app.loadout.install.UpdateTallies
 import app.loadout.install.UpdateTally
+import app.loadout.install.Updates
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -24,6 +25,31 @@ class UpdateWatchTest {
             row("Flycast", UpdateStatus.FAILED),
         )
         assertEquals(listOf("Azahar", "Dolphin"), UpdateTallies.available(rows))
+    }
+
+    @Test
+    fun aReleaseIsNamedByItsVersion() {
+        assertEquals("v1.3.0", Updates.releaseName("v1.3.0"))
+        assertEquals("1.22.2", Updates.releaseName("https://buildbot.libretro.com/stable/1.22.2/android/RetroArch_aarch64.apk"))
+        assertEquals("2609b", Updates.releaseName("https://dl.dolphin-emu.org/releases/2609b/dolphin-2609b.apk"))
+        // An address with no version in it, or a file that only has a fingerprint, has no name to show.
+        assertEquals(null, Updates.releaseName("https://example.org/downloads/latest/app.apk"))
+        assertEquals(null, Updates.releaseName("Tue, 01 Dec 2026 08:00:00 GMT", fingerprinted = true))
+    }
+
+    @Test
+    fun anInstalledVersionIsMatchedToItsRelease() {
+        assertTrue(Updates.sameVersion("1.22.2_GIT", "1.22.2"))
+        assertTrue(Updates.sameVersion("1.3.0", "v1.3.0"))
+        assertTrue(Updates.sameVersion("2609b", "2609b"))
+        assertTrue(Updates.sameVersion("0.8.0", "0.8.0"))
+        // A longer number is a different version, and so is a later point release.
+        assertFalse(Updates.sameVersion("1.7.40", "1.7.4"))
+        assertFalse(Updates.sameVersion("1.7.4.1", "1.7.4"))
+        assertFalse(Updates.sameVersion("2609b", "2609"))
+        assertFalse(Updates.sameVersion("1.0", "0.5.2"))
+        // A release named in words says nothing about a version number.
+        assertFalse(Updates.sameVersion("latest", "latest"))
     }
 
     @Test

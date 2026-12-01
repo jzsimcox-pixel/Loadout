@@ -787,7 +787,7 @@ fun LoadoutApp(catalog: Catalog, resumeCount: Int, crashReport: String?, onCrash
                             note = when (row.value) {
                                 OverlayPresets.OFF -> "No overlay: plain black beside the game."
                                 OverlayPresets.SAME -> "Nothing of its own: this core shows whatever All cores has."
-                                OverlayPresets.OWN -> "RetroArch's touch controls, or an overlay you chose yourself. Loadout leaves it alone."
+                                OverlayPresets.OWN -> "RetroArch's touch controls, or an overlay set up another way. Loadout leaves it alone."
                                 else -> option?.note.orEmpty()
                             },
                             caption = "The real overlay over Loadout's test picture, as on a 1080p screen.",

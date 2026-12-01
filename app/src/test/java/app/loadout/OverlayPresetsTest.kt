@@ -44,6 +44,12 @@ class OverlayPresetsTest {
         assertEquals("$overlayDir/borders/gb.cfg", shown[OverlayPresets.PATH])
         assertEquals("gb", OverlayPresets.current(shown, catalog, core = false))
         assertEquals("gb", OverlayPresets.current(shown, catalog, core = true))
+        // This bezel's opening is not a whole number of game pixels, so it comes with scaling off.
+        assertEquals("false", shown["video_scale_integer"])
+        // Without that, whether it is in place depends on what the core inherits from retroarch.cfg.
+        val bare = shown - "video_scale_integer"
+        assertEquals("gb", OverlayPresets.current(bare, catalog, core = true, inherited = mapOf("video_scale_integer" to "false")))
+        assertEquals(OverlayPresets.OWN, OverlayPresets.current(bare, catalog, core = true, inherited = mapOf("video_scale_integer" to "true")))
         // RetroArch as it comes: touch controls that hide on a handheld. Not one of Loadout's.
         val fresh = mapOf(
             "input_overlay_enable" to "true",
@@ -71,13 +77,18 @@ class OverlayPresetsTest {
         val rows = OverlayPresets.rows(values, config, catalog, mapOf("Gambatte" to "Game Boy and Game Boy Color"), picks)
         assertEquals(listOf("All cores", "Gambatte", "mGBA"), rows.map { it.title })
         assertEquals(listOf(OverlayPresets.OFF, OverlayPresets.SAME, "gba"), rows.map { it.current })
-        assertEquals("Game Boy and Game Boy Color", rows[1].note)
+        assertTrue(rows[1].note, rows[1].note.startsWith("Game Boy and Game Boy Color. Applying also turns whole-number scaling off"))
         // All cores can be off but never "same"; a core can be either.
         assertFalse(rows[0].choices.any { it.value == OverlayPresets.SAME })
         assertEquals("Same as all cores", rows[1].titleOf(OverlayPresets.SAME))
         assertEquals(mapOf("Gambatte" to "gb"), OverlayPresets.changes(values, config, catalog, picks))
         // For all cores a bezel is four settings, and off is one.
         assertEquals(4, OverlayPresets.forAll("tv", catalog, overlayDir).size)
+        // A bezel set before Loadout knew it needed scaling off is offered again, so it can be put right.
+        write(config, "Gambatte/Gambatte.cfg", RetroArchCfg.patch(OverlayPresets.settings(catalog.byId("gb")!!, overlayDir) - "video_scale_integer") + "\n")
+        val scaled = values + ("video_scale_integer" to "true")
+        assertEquals(OverlayPresets.OWN, OverlayPresets.rows(scaled, config, catalog, emptyMap(), emptyMap())[1].current)
+        assertEquals(mapOf("Gambatte" to "gb"), OverlayPresets.changes(scaled, config, catalog, mapOf("Gambatte" to "gb")))
         assertEquals(mapOf("input_overlay_enable" to "false"), OverlayPresets.forAll(OverlayPresets.OFF, catalog, overlayDir))
     }
 
@@ -95,6 +106,8 @@ class OverlayPresetsTest {
         assertTrue(File(file.path + ".loadout-backup").readText().contains("0.500000"))
         // All cores is retroarch.cfg's business, so no folder is made for it here.
         assertEquals(listOf("Gambatte"), config.list()!!.toList())
+
+        assertEquals("false", written["video_scale_integer"])
 
         // Off keeps only the switch, so the core shows nothing whatever all cores have.
         OverlayPresets.apply(config, overlayDir, catalog, mapOf("Gambatte" to OverlayPresets.OFF))

@@ -7,6 +7,8 @@ import kotlinx.serialization.json.Json
  * One overlay Loadout offers: a picture RetroArch draws around the game. path is where it
  * sits inside RetroArch's overlays folder, which RetroArch downloads for itself. scene is the
  * kind of game its picture in the app was made with.
+ * settings: other RetroArch settings the overlay needs to sit right, and settingsNote: the
+ * line that tells the user so.
  */
 @Serializable
 data class OverlayOption(
@@ -16,6 +18,8 @@ data class OverlayOption(
     val path: String,
     val scene: String = "",
     val note: String = "",
+    val settings: Map<String, String> = emptyMap(),
+    val settingsNote: String = "",
 )
 
 @Serializable

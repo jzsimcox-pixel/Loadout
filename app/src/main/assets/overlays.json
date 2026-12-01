@@ -7,7 +7,11 @@
       "group": "Bezel",
       "path": "borders/gb.cfg",
       "scene": "handheld",
-      "note": "A photo of the original's grey shell around the screen, for Game Boy games."
+      "note": "A photo of the original's grey shell around the screen, for Game Boy games.",
+      "settings": {
+        "video_scale_integer": "false"
+      },
+      "settingsNote": "Applying also turns whole-number scaling off here, so the game fills the bezel's opening."
     },
     {
       "id": "gb-drawn",

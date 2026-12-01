@@ -44,17 +44,25 @@ object OverlayPresets {
         PATH to "${overlayDir.trimEnd('/')}/${option.path}",
         OPACITY to "1.000000",
         HIDE to "false",
-    )
+    ).apply { putAll(option.settings) }
 
-    /** Which choice a file's settings amount to. core: the file is a core's override. */
-    fun current(values: Map<String, String>, catalog: OverlayCatalog, core: Boolean): String {
+    /** Every setting Loadout may have written for an overlay, so all of them can be taken back out. */
+    private fun written(catalog: OverlayCatalog): List<String> = ours + catalog.overlays.flatMap { it.settings.keys }.distinct()
+
+    /**
+     * Which choice a file's settings amount to. core: the file is a core's override, and
+     * inherited is then retroarch.cfg, which supplies whatever the override leaves out.
+     */
+    fun current(values: Map<String, String>, catalog: OverlayCatalog, core: Boolean, inherited: Map<String, String> = emptyMap()): String {
         val enabled = values[ENABLE]
         val path = values[PATH]?.replace('\\', '/')
         if (core && enabled == null && path == null) return SAME
         if (enabled == "false") return OFF
         val match = path?.let { file -> catalog.overlays.firstOrNull { file.endsWith("/" + it.path) } }
         // An overlay that hides whenever a controller is connected never shows on a handheld.
-        return if (match != null && values[HIDE] != "true") match.id else OWN
+        if (match == null || values[HIDE] == "true") return OWN
+        // One that needs other settings to sit right is only Loadout's with those in place.
+        return if (match.settings.all { (name, value) -> (values[name] ?: inherited[name]) == value }) match.id else OWN
     }
 
     private fun read(file: File): Map<String, String> =
@@ -65,7 +73,7 @@ object OverlayPresets {
         values: Map<String, String>, configDir: File, catalog: OverlayCatalog, labels: Map<String, String>, picks: Map<String, String>,
     ): List<PickRow> {
         val offered = catalog.overlays.map { Choice(it.id, it.title) }
-        fun choices(first: List<Choice>, now: String) = first + offered + if (now == OWN) listOf(Choice(OWN, "Touch controls or your own")) else emptyList()
+        fun choices(first: List<Choice>, now: String) = first + offered + if (now == OWN) listOf(Choice(OWN, "Set up another way")) else emptyList()
         val everywhere = current(values, catalog, core = false)
         val all = PickRow(
             key = ALL,
@@ -76,14 +84,16 @@ object OverlayPresets {
             note = "Shown in every core that has no overlay of its own. A bezel only suits the systems it was drawn for.",
         )
         return listOf(all) + ShaderPresets.cores(configDir).map { core ->
-            val now = current(read(overrideFile(configDir, core)), catalog, core = true)
+            val now = current(read(overrideFile(configDir, core)), catalog, core = true, inherited = values)
             PickRow(
                 key = core,
                 title = core,
                 choices = choices(listOf(Choice(SAME, "Same as all cores"), Choice(OFF, "Off")), now),
                 current = now,
                 picked = picks[core],
-                note = labels[core].orEmpty(),
+                // The systems the core plays, then anything else picking this overlay does.
+                note = listOf(labels[core].orEmpty(), catalog.byId(picks[core] ?: now)?.settingsNote.orEmpty())
+                    .filter { it.isNotEmpty() }.joinToString(". "),
             )
         }
     }
@@ -91,7 +101,11 @@ object OverlayPresets {
     /** The picks that differ from what is on the device. */
     fun changes(values: Map<String, String>, configDir: File, catalog: OverlayCatalog, picks: Map<String, String>): Map<String, String> =
         picks.filter { (core, id) ->
-            val now = if (core == ALL) current(values, catalog, core = false) else current(read(overrideFile(configDir, core)), catalog, core = true)
+            val now = if (core == ALL) {
+                current(values, catalog, core = false)
+            } else {
+                current(read(overrideFile(configDir, core)), catalog, core = true, inherited = values)
+            }
             id != OWN && id != now
         }
 
@@ -128,8 +142,8 @@ object OverlayPresets {
                 val option = catalog.byId(id)
                 val after = when {
                     option != null -> edit(before, settings(option, overlayDir), emptyList())
-                    id == OFF -> edit(before, mapOf(ENABLE to "false"), ours - ENABLE)
-                    id == SAME -> edit(before, emptyMap(), ours)
+                    id == OFF -> edit(before, mapOf(ENABLE to "false"), written(catalog) - ENABLE)
+                    id == SAME -> edit(before, emptyMap(), written(catalog))
                     else -> throw IllegalArgumentException("Unknown overlay $id")
                 }
                 if (after == before) continue

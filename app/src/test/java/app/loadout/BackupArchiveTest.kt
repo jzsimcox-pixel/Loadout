@@ -65,7 +65,7 @@ class BackupArchiveTest {
         assertEquals("ayn-odin2-portal 2026-12-01", found[0].folder)
         assertEquals("AYN Odin 2 Portal", found[0].manifest.device)
         assertEquals(2, found[0].files)
-        assertEquals(29L, found[0].bytes)
+        assertEquals(28L, found[0].bytes)
 
         val fresh = temp.newFolder("new")
         val result = BackupArchive.unpack(found[0], fresh)

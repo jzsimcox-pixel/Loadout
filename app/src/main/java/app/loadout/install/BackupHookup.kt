@@ -22,6 +22,8 @@ import app.loadout.storage.FoundBios
 import app.loadout.storage.Placeholders
 import app.loadout.storage.RestorePlanner
 import app.loadout.storage.BackupArchive
+import app.loadout.storage.CardFolder
+import app.loadout.storage.CardShare
 import app.loadout.storage.ZippedBackup
 import app.loadout.storage.RestoreRow
 import app.loadout.storage.RestoreTarget
@@ -228,6 +230,25 @@ object BackupHookup {
         BackupArchive.find(
             Storage.volumeRoots(context).flatMap { listOf(File(it, "Download"), File(it, "Loadout"), File(it, Backups.FOLDER), it) },
         )
+
+    /**
+     * Where each of the PS2 emulators that share a card format keeps its memory cards. Null
+     * unless at least two of them are installed and have made their folders.
+     */
+    fun cardFolders(context: Context, catalog: Catalog): List<CardFolder>? {
+        if (!Storage.hasAccess()) return null
+        val map = loadMap(context) ?: return null
+        val emulators = installedEmulators(context, catalog).filter { it.first in CardShare.family }
+        if (emulators.size < 2) return null
+        var found = sources(context, map, emulators, null)
+        if (found.any { it.locked } && SettingsHookup.reconnect(context)) found = sources(context, map, emulators, closedDoor(context))
+        val folders = found.mapNotNull { source ->
+            val places = source.roots.map { CardFolder(source.emulator, "${it.path}/${CardShare.FOLDER}", it.door) }
+            // An emulator that has kept cards in more than one place is using the one that holds some.
+            places.firstOrNull { CardShare.cards(it).isNotEmpty() } ?: places.firstOrNull()
+        }
+        return folders.takeIf { it.size >= 2 }
+    }
 
     /** The places a backup can be kept: the card and this handheld. */
     fun backupPlaces(context: Context): List<BackupPlace> = places(context)

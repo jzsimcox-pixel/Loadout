@@ -12,6 +12,9 @@ import android.os.Environment
 import app.loadout.install.BackupPlace
 import app.loadout.storage.ZippedBackup
 import app.loadout.storage.BackupArchive
+import app.loadout.storage.CardStatus
+import app.loadout.storage.CardShare
+import app.loadout.storage.CardCopy
 import androidx.core.content.FileProvider
 import android.content.ClipData
 import app.loadout.storage.RestoreStatus
@@ -199,6 +202,9 @@ fun LoadoutApp(
     // Single emulators, or BIOS files, left out of a kind that is otherwise included.
     var backupOffParts by remember { mutableStateOf(emptySet<String>()) }
     var backupWorking by remember { mutableStateOf<String?>(null) }
+    // The PS2 memory cards that could be copied between ARMSX2 and NetherSX2. Null when that does not apply.
+    var cardCopies by remember { mutableStateOf<List<CardCopy>?>(null) }
+    var cardReload by remember { mutableIntStateOf(0) }
     var restoreView by remember { mutableStateOf<RestoreView>(RestoreView.Loading) }
     var restoreMessage by remember { mutableStateOf<String?>(null) }
     var restoreReload by remember { mutableIntStateOf(0) }
@@ -1350,6 +1356,47 @@ fun LoadoutApp(
                         }
                     },
                 )
+                LaunchedEffect(backupReload, cardReload) {
+                    cardCopies = withContext(Dispatchers.IO) {
+                        BackupHookup.cardFolders(context, catalog)?.let { CardShare.plan(it) }
+                    }
+                }
+                // Both apps read the same card files, so each can be given the other's to load from its second slot.
+                val shareRows = cardCopies?.let { copies ->
+                    val fresh = copies.filter { it.status == CardStatus.COPY }
+                    val stale = copies.filter { it.status == CardStatus.DIFFERS }
+                    val apps = CardShare.family.joinToString(" and ")
+                    val detail = when {
+                        copies.isEmpty() -> "Neither $apps has a memory card yet"
+                        fresh.isNotEmpty() -> "$apps · ${plural(fresh.size, "card", "cards")} to copy across, ${sizeText(fresh.sumOf { it.size })} · A to copy"
+                        stale.isNotEmpty() ->
+                            "${plural(stale.size, "copy is", "copies are")} out of date · A to bring ${if (stale.size == 1) "it" else "them"} up to date, each kept beside itself first"
+                        else -> "$apps each have the other's cards. Pick one for slot 2 in the app's memory card settings"
+                    }
+                    listOf(
+                        Triple<String, String, () -> Unit>("Share PS2 memory cards", detail) {
+                            val todo = fresh.ifEmpty { stale }
+                            if (todo.isNotEmpty()) {
+                                val bytes = todo.sumOf { it.size }
+                                if (bytes + 50_000_000L > Environment.getExternalStorageDirectory().usableSpace) {
+                                    backupMessage = "There isn't room on this handheld for the copies. They need ${sizeText(bytes)}."
+                                } else {
+                                    manageBackup("Copying memory cards…") {
+                                        val failed = withContext(Dispatchers.IO) { CardShare.apply(todo, replace = fresh.isEmpty()) }
+                                        cardReload += 1
+                                        val done = todo.size - failed.size
+                                        val how = "In each app's memory card settings, put the card named \"(from …)\" in slot 2. Your own cards were not changed."
+                                        if (failed.isEmpty()) {
+                                            "${plural(done, "card", "cards")} copied. $how"
+                                        } else {
+                                            "$done copied, ${failed.size} could not be: ${Backups.names(failed)}. Close both emulators and try again."
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                    )
+                }.orEmpty()
                 val useRows = savedSetups.filter { it.second.profile != device.profileId }.map { (_, setup) ->
                     Triple<String, String, () -> Unit>(
                         "Use the ${setup.device} setup",
@@ -1428,7 +1475,7 @@ fun LoadoutApp(
                         screen = Screen.Restore(backup)
                     },
                     onSetUpLink = { openLinkGuide(Screen.Backup) },
-                    saveRows = saveRows,
+                    saveRows = saveRows + shareRows,
                     useRows = useRows,
                     onBack = { leaveSettings() },
                     actions = backupActions,

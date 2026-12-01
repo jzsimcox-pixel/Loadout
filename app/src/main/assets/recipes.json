@@ -1098,13 +1098,13 @@
         "name": "Cemu",
         "source": {
           "type": "github",
-          "repo": "SSimco/Cemu",
+          "repo": "SapphireRhodonite/Cemu",
           "assets": []
         }
       },
       "alternates": [],
       "support": "experimental",
-      "dualScreen": false,
+      "dualScreen": true,
       "folderGames": true
     }
   ],

@@ -200,7 +200,8 @@ manifest = {
                 "input_enable_hotkey_btn", "input_exit_emulator_btn", "input_save_state_btn",
                 "input_load_state_btn", "input_hold_fast_forward_btn", "input_menu_toggle_btn",
                 "input_fps_toggle_btn", "input_menu_toggle_gamepad_combo", "input_quit_gamepad_combo",
-                "quit_press_twice", "menu_driver", "video_shader_enable", "video_scale_integer")] + [
+                "quit_press_twice", "menu_driver", "video_shader_enable", "video_scale_integer",
+                "input_overlay_enable")] + [
                 {"file": "retroarch/config/Gambatte/Gambatte.opt", "key": "gambatte_gb_colorization"}],
         },
         "Dolphin": {

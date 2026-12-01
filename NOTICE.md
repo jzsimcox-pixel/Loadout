@@ -1,7 +1,7 @@
 # Credits for bundled pictures
 
-Loadout shows two sets of small pictures so that a choice can be seen before it is made.
-Neither set is hand-drawn, and both are made by scripts in `tools/`.
+Loadout shows small pictures so that a choice can be seen before it is made. None of them
+is hand-drawn, and all are made by scripts in `tools/`.
 
 ## RetroArch menu pictures (`app/src/main/assets/menus`)
 
@@ -21,4 +21,11 @@ made by `tools/shader_pictures.py` with librashader. The shaders are from libret
 slang-shaders, each by its own authors and under its own licence:
 https://github.com/libretro/slang-shaders
 
-Loadout bundles none of the shaders, icons or RetroArch itself, only these pictures.
+## Overlay pictures (`app/src/main/assets/overlays`)
+
+Each overlay laid over Loadout's own test scene, scaled down, made by
+`tools/overlay_pictures.py`. The overlays are from libretro's common-overlays, by its
+contributors, under Creative Commons Attribution 4.0 (CC BY 4.0):
+https://github.com/libretro/common-overlays
+
+Loadout bundles none of the shaders, overlays, icons or RetroArch itself, only these pictures.

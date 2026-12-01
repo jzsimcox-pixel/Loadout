@@ -125,11 +125,11 @@ class ToolsTest {
     fun theRealRetroArchTemplateNamesTheSettingsChosenElsewhere() {
         val manifest = Templates.parse(File("src/main/assets/templates/templates.json").readText())
         val retroarch = manifest.emulators.getValue("RetroArch")
-        // Hotkeys, the menu's style and shaders each have a screen of their own.
+        // Hotkeys, the menu's style, shaders and overlays each have a screen of their own.
         val elsewhere = retroarch.hotkeys.map { it.key }
         assertTrue(
             elsewhere.containsAll(
-                listOf("input_enable_hotkey_btn", "menu_driver", "video_shader_enable", "video_scale_integer", "gambatte_gb_colorization"),
+                listOf("input_enable_hotkey_btn", "menu_driver", "video_shader_enable", "video_scale_integer", "gambatte_gb_colorization", "input_overlay_enable"),
             ),
         )
         for (setting in retroarch.hotkeys) {

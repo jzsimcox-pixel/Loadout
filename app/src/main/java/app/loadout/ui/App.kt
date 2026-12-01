@@ -52,6 +52,7 @@ import app.loadout.install.RetroArchHookup
 import app.loadout.install.RetroArchView
 import app.loadout.install.SettingsHookup
 import app.loadout.install.ShaderSetup
+import app.loadout.install.OverlaySetup
 import app.loadout.install.SettingsView
 import app.loadout.install.Updates
 import app.loadout.install.UpdatesView
@@ -67,6 +68,7 @@ import app.loadout.storage.RetroArchHotkeys
 import app.loadout.storage.RetroArchLook
 import app.loadout.storage.SetupFile
 import app.loadout.storage.ShaderPresets
+import app.loadout.storage.OverlayPresets
 import app.loadout.storage.SetupFiles
 import app.loadout.storage.Storage
 import app.loadout.storage.VolumeScan
@@ -90,6 +92,7 @@ private sealed interface Screen {
     data object Hotkeys : Screen
     data object Look : Screen
     data object Shaders : Screen
+    data object Overlays : Screen
     data class Restore(val backup: FoundBackup) : Screen
     data object Link : Screen
 }
@@ -141,6 +144,7 @@ fun LoadoutApp(catalog: Catalog, resumeCount: Int, crashReport: String?, onCrash
     var toolsReload by remember { mutableIntStateOf(0) }
     var savedSetups by remember { mutableStateOf<List<Pair<File, SetupFile>>>(emptyList()) }
     var shaderSetup by remember { mutableStateOf<ShaderSetup?>(null) }
+    var overlaySetup by remember { mutableStateOf<OverlaySetup?>(null) }
     var raView by remember { mutableStateOf<RetroArchView>(RetroArchView.Loading) }
     var raMessage by remember { mutableStateOf<String?>(null) }
     var raReload by remember { mutableIntStateOf(0) }
@@ -269,7 +273,7 @@ fun LoadoutApp(catalog: Catalog, resumeCount: Int, crashReport: String?, onCrash
                 restoreReload += 1
                 screen = origin
             }
-            Screen.Hotkeys, Screen.Look, Screen.Shaders -> {
+            Screen.Hotkeys, Screen.Look, Screen.Shaders, Screen.Overlays -> {
                 raView = RetroArchView.Loading
                 raMessage = null
                 raReload += 1
@@ -324,7 +328,7 @@ fun LoadoutApp(catalog: Catalog, resumeCount: Int, crashReport: String?, onCrash
             openBackup()
             return@BackHandler
         }
-        if (current == Screen.Hotkeys || current == Screen.Look || current == Screen.Shaders) {
+        if (current == Screen.Hotkeys || current == Screen.Look || current == Screen.Shaders || current == Screen.Overlays) {
             leaveRetroArch()
             return@BackHandler
         }
@@ -354,10 +358,10 @@ fun LoadoutApp(catalog: Catalog, resumeCount: Int, crashReport: String?, onCrash
         Screen.Backup, is Screen.Restore -> Section.BACKUP
         Screen.Drivers -> Section.DRIVERS
         Screen.Updates -> Section.UPDATES
-        Screen.Tools, Screen.Hotkeys, Screen.Look, Screen.Shaders -> Section.RETROARCH
+        Screen.Tools, Screen.Hotkeys, Screen.Look, Screen.Shaders, Screen.Overlays -> Section.RETROARCH
         Screen.Link -> when (linkReturn) {
             Screen.Settings -> Section.SETTINGS
-            Screen.Hotkeys, Screen.Look, Screen.Shaders -> Section.RETROARCH
+            Screen.Hotkeys, Screen.Look, Screen.Shaders, Screen.Overlays -> Section.RETROARCH
             else -> Section.BACKUP
         }
     }
@@ -367,7 +371,7 @@ fun LoadoutApp(catalog: Catalog, resumeCount: Int, crashReport: String?, onCrash
         if (backupWorking != null || section == sectionOf(screen)) return
         // These screens may hold the wireless debugging connection, which is closed on leaving.
         if (screen == Screen.Settings || screen == Screen.Bios || screen == Screen.Backup || screen is Screen.Restore ||
-            screen == Screen.Hotkeys || screen == Screen.Look || screen == Screen.Shaders
+            screen == Screen.Hotkeys || screen == Screen.Look || screen == Screen.Shaders || screen == Screen.Overlays
         ) {
             scope.launch(Dispatchers.IO) { DebugLink.finish(context) }
         }
@@ -607,6 +611,7 @@ fun LoadoutApp(catalog: Catalog, resumeCount: Int, crashReport: String?, onCrash
                     Triple("Hotkeys", "choose a button for each action") { openRetroArch(Screen.Hotkeys) },
                     Triple("Menu look", "its style, colours and icons") { openRetroArch(Screen.Look) },
                     Triple("Shaders", "a TV or handheld-screen look, for every core or just one") { openRetroArch(Screen.Shaders) },
+                    Triple("Overlays", "a bezel around the game, such as a Game Boy or an old TV") { openRetroArch(Screen.Overlays) },
                 )
                 ToolsScreen(
                     title = "RetroArch",
@@ -713,6 +718,86 @@ fun LoadoutApp(catalog: Catalog, resumeCount: Int, crashReport: String?, onCrash
                 )
             }
 
+            Screen.Overlays -> {
+                LaunchedEffect(raReload, resumeCount) {
+                    val (view, setup) = withContext(Dispatchers.IO) {
+                        val view = RetroArchHookup.load(context, catalog)
+                        view to (view as? RetroArchView.Ready)?.let { RetroArchHookup.overlaySetup(context, it) }
+                    }
+                    raView = view
+                    overlaySetup = setup
+                }
+                val ready = raView as? RetroArchView.Ready
+                val setup = overlaySetup
+                // Reading each core's settings looks at a few small files, so it is only done when something changed.
+                val rows = remember(raView, setup, raPicks) {
+                    if (ready != null && setup != null) {
+                        OverlayPresets.rows(ready.values, setup.configDir, setup.catalog, setup.labels, raPicks)
+                    } else {
+                        emptyList()
+                    }
+                }
+                val changes = remember(raView, setup, raPicks) {
+                    if (ready != null && setup != null) OverlayPresets.changes(ready.values, setup.configDir, setup.catalog, raPicks) else emptyMap()
+                }
+                PickerScreen(
+                    title = "RetroArch overlays",
+                    intro = "RetroArch needs its overlays downloaded first: Main Menu, Online Updater, Update Overlays. " +
+                        "Close RetroArch before applying. Press A on a row to choose.",
+                    view = raView,
+                    rows = rows,
+                    changes = changes.size,
+                    message = raMessage,
+                    extra = null,
+                    onPick = { key, value ->
+                        raPicks = raPicks + (key to value)
+                        raMessage = null
+                    },
+                    onApply = {
+                        if (ready != null && setup != null) {
+                            scope.launch {
+                                raMessage = withContext(Dispatchers.IO) {
+                                    val wanted = LinkedHashMap<String, String>()
+                                    changes[OverlayPresets.ALL]?.let { wanted += OverlayPresets.forAll(it, setup.catalog, setup.overlayDir) }
+                                    // RetroArch only reads a core's own settings with this switched on.
+                                    if (changes.any { it.key != OverlayPresets.ALL && it.value != OverlayPresets.SAME }) wanted[OverlayPresets.OVERRIDES] = "true"
+                                    if (!RetroArchHookup.apply(ready, wanted)) {
+                                        "Nothing was written: RetroArch's settings changed while this screen was open. Close RetroArch and try again."
+                                    } else {
+                                        val failed = OverlayPresets.apply(setup.configDir, setup.overlayDir, setup.catalog, changes)
+                                        if (failed.isEmpty()) {
+                                            "Done. ${changes.size} written. A file that was there before is kept beside it as .loadout-backup."
+                                        } else {
+                                            "${changes.size - failed.size} written, ${failed.size} could not be. RetroArch's settings folder may be closed to Loadout."
+                                        }
+                                    }
+                                }
+                                raPicks = emptyMap()
+                                raReload += 1
+                            }
+                        }
+                    },
+                    onSetUpLink = { openLinkGuide(current) },
+                    onBack = { leaveRetroArch() },
+                    side = { row ->
+                        val option = setup?.catalog?.byId(row.value)
+                        MenuSide(
+                            picture = option?.let { overlayPicture(it.id) },
+                            title = row.titleOf(row.value),
+                            note = when (row.value) {
+                                OverlayPresets.OFF -> "No overlay: plain black beside the game."
+                                OverlayPresets.SAME -> "Nothing of its own: this core shows whatever All cores has."
+                                OverlayPresets.OWN -> "RetroArch's touch controls, or an overlay you chose yourself. Loadout leaves it alone."
+                                else -> option?.note.orEmpty()
+                            },
+                            caption = "The real overlay over Loadout's test picture, as on a 1080p screen.",
+                            missing = "",
+                        )
+                    },
+                    sideWidth = 250.dp,
+                )
+            }
+
             Screen.Hotkeys, Screen.Look -> {
                 LaunchedEffect(raReload, resumeCount, current) {
                     raView = withContext(Dispatchers.IO) { RetroArchHookup.load(context, catalog) }
@@ -731,11 +816,12 @@ fun LoadoutApp(catalog: Catalog, resumeCount: Int, crashReport: String?, onCrash
                     else -> RetroArchLook.changes(values, raPicks)
                 }
                 val menuSide: @Composable (PickRow) -> Unit = { row ->
+                    val picture = RetroArchLook.picture(row, rows)
                     MenuSide(
-                        picture = RetroArchLook.picture(row, rows)?.let { menuPicture(it) },
+                        picture = picture?.let { menuPicture(it) },
                         title = "${row.title}: ${row.titleOf(row.value)}",
                         // Each icon set was captured once, so it is not in the menu's own colour.
-                        note = if (row.key == "xmb_theme") "Icon sets are pictured on XMB's blue, whatever colour yours is." else "",
+                        note = if (row.key == "xmb_theme" && picture != null) "Icon sets are pictured on XMB's blue, whatever colour yours is." else "",
                     )
                 }
                 PickerScreen(

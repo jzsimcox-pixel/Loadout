@@ -3,6 +3,8 @@ package app.loadout.install
 import android.content.Context
 import android.os.Environment
 import app.loadout.data.Catalog
+import app.loadout.data.OverlayCatalog
+import app.loadout.data.OverlayList
 import app.loadout.data.ShaderCatalog
 import app.loadout.data.ShaderList
 import app.loadout.debug.DebugLink
@@ -43,6 +45,9 @@ sealed interface RetroArchView {
  */
 class ShaderSetup(val catalog: ShaderCatalog, val configDir: File, val shaderDir: String)
 
+/** The same for overlays. labels: the systems each core plays, in words. */
+class OverlaySetup(val catalog: OverlayCatalog, val labels: Map<String, String>, val configDir: File, val overlayDir: String)
+
 /** Reads RetroArch's settings file and writes single settings back into it. Runs off the main thread. */
 object RetroArchHookup {
     fun load(context: Context, catalog: Catalog): RetroArchView {
@@ -81,6 +86,23 @@ object RetroArchHookup {
             catalog = catalog,
             configDir = File(folder("rgui_config_directory", "$internal/RetroArch/config")),
             shaderDir = folder("video_shader_dir", "/data/user/0/${view.packageId}/shaders"),
+        )
+    }
+
+    /** Where RetroArch keeps its overlays and each core's settings. Null when Loadout's list cannot be read. */
+    fun overlaySetup(context: Context, view: RetroArchView.Ready): OverlaySetup? {
+        val catalog = try {
+            OverlayList.parse(context.assets.open("overlays.json").bufferedReader().use { it.readText() })
+        } catch (_: Exception) {
+            return null
+        }
+        val shaders = shaderSetup(context, view)
+        val folder = view.values["overlay_directory"]?.takeIf { it.startsWith("/") }?.trimEnd('/')
+        return OverlaySetup(
+            catalog = catalog,
+            labels = shaders?.catalog?.cores.orEmpty(),
+            configDir = shaders?.configDir ?: File("${Environment.getExternalStorageDirectory().path}/RetroArch/config"),
+            overlayDir = folder ?: "/data/user/0/${view.packageId}/overlays",
         )
     }
 

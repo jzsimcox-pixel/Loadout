@@ -118,6 +118,10 @@
         {
           "file": "retroarch/config/Gambatte/Gambatte.opt",
           "key": "gambatte_gb_colorization"
+        },
+        {
+          "file": "retroarch/retroarch.cfg.patch",
+          "key": "input_overlay_enable"
         }
       ]
     },

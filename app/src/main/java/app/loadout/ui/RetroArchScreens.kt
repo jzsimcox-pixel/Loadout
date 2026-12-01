@@ -343,14 +343,25 @@ fun ShaderSide(picture: String?, look: String?, title: String, note: String) {
 /** Where a picture of RetroArch's menu is kept in the app, by its name. */
 fun menuPicture(name: String): String = "menus/$name.webp"
 
-/** The panel beside the menu's look: RetroArch's own menu with the value that is chosen. */
+/** Where an overlay's picture is kept in the app, by the overlay's id. */
+fun overlayPicture(id: String): String = "overlays/$id.webp"
+
+/**
+ * The panel beside a list whose choices have a whole-screen picture: the picture, the name
+ * of what is chosen, a line about it, and caption saying what the picture is. missing is
+ * said instead when there is no picture; leave it empty to say nothing.
+ */
 @Composable
-fun MenuSide(picture: String?, title: String, note: String = "") {
+fun MenuSide(
+    picture: String?,
+    title: String,
+    note: String = "",
+    caption: String = "RetroArch's own menu, captured on a computer. Yours will have the same look with your own entries.",
+    missing: String = "No picture for this one.",
+) {
     val shown = picture != null && BundledPicture(picture, dotForDot = false)
     Label(title, size = 14.sp, weight = FontWeight.SemiBold, maxLines = 2)
-    if (shown && note.isNotEmpty()) Label(note, size = 12.sp, color = Palette.Muted, maxLines = 2)
-    Label(
-        if (shown) "RetroArch's own menu, captured on a computer. Yours will have the same look with your own entries." else "No picture for this one.",
-        size = 11.sp, color = Palette.Muted, maxLines = 3,
-    )
+    if (note.isNotEmpty()) Label(note, size = 12.sp, color = Palette.Muted, maxLines = 5)
+    val last = if (shown) caption else missing
+    if (last.isNotEmpty()) Label(last, size = 11.sp, color = Palette.Muted, maxLines = 3)
 }

@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "overlays": [
+    {
+      "id": "gb",
+      "title": "Game Boy",
+      "group": "Bezel",
+      "path": "borders/gb.cfg",
+      "scene": "handheld",
+      "note": "A photo of the original's grey shell around the screen, for Game Boy games."
+    },
+    {
+      "id": "gb-drawn",
+      "title": "Game Boy, drawn",
+      "group": "Bezel",
+      "path": "borders/gb-4k.cfg",
+      "scene": "handheld",
+      "note": "A drawing of the whole Game Boy with the game in its small screen."
+    },
+    {
+      "id": "gba",
+      "title": "Game Boy Advance",
+      "group": "Bezel",
+      "path": "borders/gba-4k.cfg",
+      "scene": "gba",
+      "note": "A drawing of the purple Game Boy Advance around the screen."
+    },
+    {
+      "id": "tv",
+      "title": "Old TV",
+      "group": "Bezel",
+      "path": "borders/tv-integer.cfg",
+      "scene": "tv",
+      "note": "A photo of a small old television, for console games."
+    }
+  ]
+}

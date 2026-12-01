@@ -1104,7 +1104,7 @@
       },
       "alternates": [],
       "support": "experimental",
-      "dualScreen": true,
+      "dualScreen": false,
       "folderGames": true
     }
   ],

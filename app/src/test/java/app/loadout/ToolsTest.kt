@@ -148,6 +148,13 @@ class ToolsTest {
             systems = listOf("nes", "psx"), emulators = mapOf("psx" to "RetroArch (SwanStation)"),
             options = mapOf("shader" to "off"),
         )
+        // The same device's setup on the card and on the handheld is offered once, the newer one.
+        val both = listOf(
+            File("/handheld/setup.json") to odin.copy(savedOn = "2026-11-29"),
+            File("/card/setup.json") to odin,
+            File("/card/thor.json") to odin.copy(profile = "ayn-thor", savedOn = "2026-11-01"),
+        )
+        assertEquals(listOf("2026-11-30" to "ayn-odin2-portal", "2026-11-01" to "ayn-thor"), SetupFiles.perDevice(both).map { it.second.savedOn to it.second.profile })
         val file = SetupFiles.write(card, odin)
         assertEquals("setup-ayn-odin2-portal.json", file.name)
         SetupFiles.write(card, odin.copy(device = "AYN Thor", profile = "ayn-thor", savedOn = "2026-12-01", systems = listOf("nds")))

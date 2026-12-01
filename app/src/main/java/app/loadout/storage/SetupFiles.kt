@@ -51,4 +51,11 @@ object SetupFiles {
                 null
             }
         }.sortedByDescending { it.second.savedOn }
+
+    /**
+     * One setup for each device, the newest. The same device's setup can sit on the card and
+     * on the handheld at once, and is only worth offering once. found comes newest first.
+     */
+    fun perDevice(found: List<Pair<File, SetupFile>>): List<Pair<File, SetupFile>> =
+        found.sortedByDescending { it.second.savedOn }.distinctBy { it.second.profile }
 }

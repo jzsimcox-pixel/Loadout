@@ -356,7 +356,7 @@ fun BackupScreen(
                                 FlowRow(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(start = 12.dp, end = 8.dp, bottom = 6.dp),
+                                        .padding(start = 12.dp, end = 8.dp, top = 6.dp, bottom = 8.dp),
                                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                                     verticalArrangement = Arrangement.spacedBy(6.dp),
                                 ) {
@@ -406,7 +406,7 @@ fun BackupScreen(
                                 FlowRow(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(start = 12.dp, end = 8.dp, bottom = 6.dp),
+                                        .padding(start = 12.dp, end = 8.dp, top = 6.dp, bottom = 8.dp),
                                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                                     verticalArrangement = Arrangement.spacedBy(6.dp),
                                 ) {

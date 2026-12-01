@@ -470,8 +470,17 @@ fun LoadoutApp(
             } catch (error: Exception) {
                 "That didn't work: ${Backups.why(error)}."
             }
+            // Only the list of backups changed, so only that is read again: the screen shows
+            // the result at once, without the wait of looking through every emulator's folder.
+            val shown = backupView
+            if (shown is BackupView.Ready) {
+                backupView = withContext(Dispatchers.IO) {
+                    BackupView.Ready(shown.plan, shown.bios, shown.places, Backups.find(Storage.volumeRoots(context)), shown.linked, BackupHookup.zips(context))
+                }
+            } else {
+                backupReload += 1
+            }
             backupWorking = null
-            backupReload += 1
         }
     }
 
@@ -1283,7 +1292,7 @@ fun LoadoutApp(
 
             Screen.Backup -> {
                 LaunchedEffect(toolsReload, volume) {
-                    savedSetups = withContext(Dispatchers.IO) { SetupFiles.find(Storage.volumeRoots(context)) }
+                    savedSetups = withContext(Dispatchers.IO) { SetupFiles.perDevice(SetupFiles.find(Storage.volumeRoots(context))) }
                 }
                 val mine = savedSetups.firstOrNull { it.second.profile == device.profileId }?.second
                 // A setup is the list of systems and emulator choices, saved for another device to take up.
@@ -1472,7 +1481,7 @@ fun LoadoutApp(
                         val found = withContext(Dispatchers.IO) {
                             val roots = Storage.volumeRoots(context)
                             val backups = Backups.find(roots)
-                            SetupFiles.find(roots).map { (_, setup) ->
+                            SetupFiles.perDevice(SetupFiles.find(roots)).map { (_, setup) ->
                                 val backup = Walks.backupFor(setup, backups)
                                 val detail = listOf(
                                     plural(setup.systems.size, "system", "systems"),

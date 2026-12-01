@@ -115,6 +115,7 @@ private sealed interface Screen {
 
 /** Where the walkthrough's place is kept between runs of the app. */
 private const val WALK_PLACE = "walk"
+private const val WALK_FRESH = "walk-fresh"
 
 @Composable
 fun LoadoutApp(
@@ -216,6 +217,8 @@ fun LoadoutApp(
     var walkMessage by remember { mutableStateOf<String?>(null) }
     var walkReload by remember { mutableIntStateOf(0) }
     var walkInstallStarted by remember { mutableStateOf(false) }
+    // The emulators this walkthrough installed, kept so a resumed one still knows.
+    var walkFresh by remember { mutableStateOf(Prefs.loadOption(context, WALK_FRESH)?.split("\n")?.filter { it.isNotBlank() }?.toSet().orEmpty()) }
     // How long each step has taken, so the last screen can say where the time went.
     var walkSpent by remember { mutableStateOf<Map<WalkStep, Long>>(emptyMap()) }
     var walkEnteredAt by remember { mutableStateOf(0L) }
@@ -1540,6 +1543,9 @@ fun LoadoutApp(
                             walkReplace = option?.backup?.manifest?.profile?.let { it != device.profileId } ?: false
                             walkRestore = RestoreView.Loading
                             walkInstallStarted = false
+                            // A setup chosen afresh starts its count of installs again.
+                            walkFresh = emptySet()
+                            Prefs.saveOption(context, WALK_FRESH, "")
                             walkGo(WalkStep.INSTALL)
                         },
                     )
@@ -1553,6 +1559,10 @@ fun LoadoutApp(
                             walkInstallStarted = true
                             val absent = withContext(Dispatchers.IO) { emulators.filter { InstallManager.findInstalled(context, it) == null } }
                             emulators.filter { it !in absent }.forEach { InstallManager.refresh(context, it) }
+                            if (absent.isNotEmpty()) {
+                                walkFresh = walkFresh + absent.map { AppMatcher.baseName(it.name) }
+                                Prefs.saveOption(context, WALK_FRESH, walkFresh.joinToString("\n"))
+                            }
                             // One after another, so Android shows a single prompt at a time.
                             InstallManager.installAll(context, absent)
                         } else if (!canInstall) {
@@ -1714,6 +1724,7 @@ fun LoadoutApp(
                                 missing = lack.map { AppMatcher.baseName(it.name) },
                                 restore = restore,
                                 plan = plan,
+                                fresh = walkFresh,
                             )
                         }
                     }

@@ -109,9 +109,16 @@ object WalkHookup {
     /**
      * Sums the device up once the steps are done. installed and missing: the setup's emulators
      * by name. restore: the backup's rows, or null when nothing was restored. plan: read again
-     * after applying, so it shows what is still open.
+     * after applying, so it shows what is still open. fresh: the emulators this walkthrough
+     * installed, which are the only ones that still need their own first-run steps.
      */
-    fun outcome(installed: List<String>, missing: List<String>, restore: List<RestoreRow>?, plan: ApplyPlan?): WalkOutcome {
+    fun outcome(
+        installed: List<String>,
+        missing: List<String>,
+        restore: List<RestoreRow>?,
+        plan: ApplyPlan?,
+        fresh: Collection<String> = emptyList(),
+    ): WalkOutcome {
         val done = ArrayList<String>()
         val needs = ArrayList<String>()
 
@@ -120,7 +127,7 @@ object WalkHookup {
 
         if (restore != null) {
             val inPlace = restore.filter { it.status == RestoreStatus.IN_PLACE }.map { it.emulator }.distinct()
-            if (inPlace.isNotEmpty()) done += "Saves and settings restored for ${names(inPlace)}"
+            if (inPlace.isNotEmpty()) done += "Saves and settings in place for ${names(inPlace)}"
             val waiting = restore.filter { it.status == RestoreStatus.READY }.map { it.emulator }.distinct()
             if (waiting.isNotEmpty()) needs += "Restore: files are still waiting for ${names(waiting)}."
             val unopened = restore.filter { it.status == RestoreStatus.NO_FOLDER }.map { it.emulator }.distinct()
@@ -135,7 +142,6 @@ object WalkHookup {
                 if (set > 0) done += "ES-DE launches ${if (set == 1) "1 system" else "$set systems"} with your emulators"
                 val open = esde.rows.filter { it.status != EsdeStatus.ALREADY }.map { it.title }
                 if (open.isNotEmpty()) needs += "ES-DE: check ${names(open)} on the ES-DE tab."
-                needs += "ES-DE: open it once so it scans your games."
             }
             EsdeView.NotInstalled -> needs += "ES-DE isn't installed. Install it, open it once, then use the ES-DE tab."
             EsdeView.NoDataFolder, EsdeView.NoSystemList -> needs += "ES-DE: open it once and point it at your games, then use the ES-DE tab."
@@ -162,7 +168,8 @@ object WalkHookup {
             if (open.isNotEmpty()) needs += "Settings still to apply for ${names(open)}."
         }
 
-        if ("RetroArch" in installed) needs += "RetroArch: run its Online Updater for cores, shaders and overlays."
+        // A RetroArch that was already here has its cores; one just installed has none yet.
+        if ("RetroArch" in fresh) needs += "RetroArch: run its Online Updater for cores, shaders and overlays."
         return WalkOutcome(done, needs)
     }
 }

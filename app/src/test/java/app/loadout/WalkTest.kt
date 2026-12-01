@@ -144,9 +144,11 @@ class WalkTest {
             RestoreRow("Dolphin", BackupKind.SAVES, RestoreStatus.IN_PLACE),
             RestoreRow("Cemu", BackupKind.SAVES, RestoreStatus.NO_FOLDER),
         )
-        val outcome = WalkHookup.outcome(installed = listOf("Dolphin", "RetroArch"), missing = listOf("Eden"), restore = restore, plan = plan)
+        val outcome = WalkHookup.outcome(
+            installed = listOf("Dolphin", "RetroArch"), missing = listOf("Eden"), restore = restore, plan = plan, fresh = listOf("RetroArch"),
+        )
         assertTrue(outcome.done.contains("2 emulators installed"))
-        assertTrue(outcome.done.any { it.startsWith("Saves and settings restored for Dolphin") })
+        assertTrue(outcome.done.any { it.startsWith("Saves and settings in place for Dolphin") })
         assertTrue(outcome.done.contains("BIOS files in place for 1 system"))
         assertTrue(outcome.needsYou.any { it.startsWith("Not installed: Eden") })
         assertTrue(outcome.needsYou.any { it.startsWith("Open once, then restore again: Cemu") })
@@ -154,6 +156,10 @@ class WalkTest {
         assertTrue(outcome.needsYou.contains("BIOS not found for PS2."))
         assertTrue(outcome.needsYou.any { it.startsWith("ES-DE: check WII") })
         assertTrue(outcome.needsYou.any { it.startsWith("RetroArch:") })
+        // A RetroArch that was already on the device needs nothing, and ES-DE that is set up is not nagged about.
+        val settled = WalkHookup.outcome(installed = listOf("Dolphin", "RetroArch"), missing = emptyList(), restore = restore, plan = plan)
+        assertFalse(settled.needsYou.any { it.startsWith("RetroArch:") })
+        assertFalse(settled.needsYou.any { it.contains("scans your games") })
 
         // With nothing restored and nothing read, it still says what was installed.
         val bare = WalkHookup.outcome(installed = listOf("Dolphin"), missing = emptyList(), restore = null, plan = null)

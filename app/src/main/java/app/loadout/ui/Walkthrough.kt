@@ -452,13 +452,15 @@ fun WalkApplyScreen(
     onApply: () -> Unit,
     onNext: () -> Unit,
 ) {
+    // Nothing to write at all, as on a device that is already set up.
+    val nothing = plan != null && plan.count(emptySet()) == 0
     WalkFrame(
         step = WalkStep.APPLY,
-        title = "Apply everything",
-        intro = if (plan == null) {
-            "Reading ES-DE, the BIOS files and each emulator's settings…"
-        } else {
-            "One press writes all of this. Any file Loadout changes is first kept beside it as a backup."
+        title = if (nothing) "Nothing to apply" else "Apply everything",
+        intro = when {
+            plan == null -> "Reading ES-DE, the BIOS files and each emulator's settings…"
+            nothing -> "Everything here is already in place, so there is nothing to write."
+            else -> "One press writes all of this. Any file Loadout changes is first kept beside it as a backup."
         },
         message = working ?: message,
         body = {
@@ -490,7 +492,7 @@ fun WalkApplyScreen(
             }
         },
         bar = {
-            KeyHint("A", "Tick or untick")
+            if (!nothing) KeyHint("A", "Tick or untick")
             KeyHint("B", "Back")
             Spacer(Modifier.weight(1f))
             when {

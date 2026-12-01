@@ -89,6 +89,7 @@ import app.loadout.storage.Storage
 import app.loadout.storage.VolumeScan
 import java.io.File
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -116,6 +117,7 @@ private sealed interface Screen {
 /** Where the walkthrough's place is kept between runs of the app. */
 private const val WALK_PLACE = "walk"
 private const val WALK_FRESH = "walk-fresh"
+private const val WALK_BY_HAND = "walk-by-hand"
 
 @Composable
 fun LoadoutApp(
@@ -217,6 +219,22 @@ fun LoadoutApp(
     var walkMessage by remember { mutableStateOf<String?>(null) }
     var walkReload by remember { mutableIntStateOf(0) }
     var walkInstallStarted by remember { mutableStateOf(false) }
+    // The user chose to set up without wireless debugging, allowing each thing in Android's settings.
+    var walkByHand by remember { mutableStateOf(Prefs.loadOption(context, WALK_BY_HAND) == "1") }
+    // How wireless debugging stands right now, looked at every moment or two so the sidebar is never out of date.
+    var linkState by remember { mutableStateOf(LinkState.NONE) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            linkState = withContext(Dispatchers.IO) {
+                when {
+                    DebugLink.isConnected(context) -> LinkState.CONNECTED
+                    DebugLink.wasPaired(context) -> LinkState.PAIRED
+                    else -> LinkState.NONE
+                }
+            }
+            delay(1500)
+        }
+    }
     // The emulators this walkthrough installed, kept so a resumed one still knows.
     var walkFresh by remember { mutableStateOf(Prefs.loadOption(context, WALK_FRESH)?.split("\n")?.filter { it.isNotBlank() }?.toSet().orEmpty()) }
     // How long each step has taken, so the last screen can say where the time went.
@@ -419,11 +437,15 @@ fun LoadoutApp(
     /** Starts the walkthrough, or picks it up where it was left. */
     fun startWalk() {
         val saved = Walks.decode(Prefs.loadOption(context, WALK_PLACE))
-        val allowed = Storage.hasAccess() && InstallManager.canInstallApps(context)
+        val paired = DebugLink.wasPaired(context)
+        // Installs go through wireless debugging on a paired device, so they need no permission of their own.
+        val ready = Storage.hasAccess() && (InstallManager.canInstallApps(context) || paired)
         val step = when {
-            !allowed -> WalkStep.PERMISSIONS
+            !ready -> WalkStep.PERMISSIONS
             saved != null -> saved.first
-            else -> WalkStep.SETUP
+            // Ready, but never offered wireless debugging: the first step offers it.
+            paired || walkByHand -> WalkStep.SETUP
+            else -> WalkStep.PERMISSIONS
         }
         walkStep = step
         walkReached = step
@@ -700,6 +722,7 @@ fun LoadoutApp(
         current = sectionOf(screen),
         onOpen = { open(it) },
         counts = mapOf(Section.UPDATES to (updateTally?.count ?: 0)),
+        link = linkState,
         walk = if (screen == Screen.Walk) {
             WalkRail(
                 current = walkStep,
@@ -1445,15 +1468,38 @@ fun LoadoutApp(
 
             Screen.Walk -> when (walkStep) {
                 WalkStep.PERMISSIONS -> {
-                    val installsOk = remember(resumeCount) { InstallManager.canInstallApps(context) }
-                    val noticesOk = remember(resumeCount) { NotificationManagerCompat.from(context).areNotificationsEnabled() }
-                    val paired = remember(resumeCount, linkReload) { DebugLink.wasPaired(context) }
+                    val installsOk = remember(resumeCount, walkReload) { InstallManager.canInstallApps(context) }
+                    val noticesOk = remember(resumeCount, linkReload) { NotificationManagerCompat.from(context).areNotificationsEnabled() }
+                    // Once connected, Loadout allows itself file access and installs, saving two trips to Android's settings.
+                    LaunchedEffect(linkState) {
+                        if (linkState == LinkState.CONNECTED && (!Storage.hasAccess() || !InstallManager.canInstallApps(context))) {
+                            walkWorking = "Connected. Allowing file access and installs…"
+                            withContext(Dispatchers.IO) { DebugLink.allowOwn(context) }
+                            hasAccess = Storage.hasAccess()
+                            if (hasAccess) rescanCount += 1
+                            walkMessage = if (hasAccess) null else "Loadout couldn't allow file access by itself here. Press Allow file access to do it in Android's settings."
+                            walkWorking = null
+                            walkReload += 1
+                        }
+                    }
                     WalkPermissionsScreen(
-                        linked = paired,
-                        onLink = { openLinkGuide(Screen.Walk) },
+                        link = linkState,
+                        byHand = walkByHand,
                         files = hasAccess,
                         installs = installsOk,
                         notifications = noticesOk,
+                        working = walkWorking,
+                        message = walkMessage,
+                        // The guide connects by itself on a device that is already paired.
+                        onLink = {
+                            walkByHand = false
+                            Prefs.saveOption(context, WALK_BY_HAND, "")
+                            openLinkGuide(Screen.Walk)
+                        },
+                        onByHand = {
+                            walkByHand = true
+                            Prefs.saveOption(context, WALK_BY_HAND, "1")
+                        },
                         onFiles = {
                             try {
                                 context.startActivity(Storage.accessIntent(context))
@@ -1559,7 +1605,8 @@ fun LoadoutApp(
 
                 WalkStep.INSTALL -> {
                     val emulators = setupEmulators.distinctBy { AppMatcher.baseName(it.name) }
-                    val canInstall = remember(resumeCount) { InstallManager.canInstallApps(context) }
+                    // A paired device installs through wireless debugging, which needs no permission of Loadout's own.
+                    val canInstall = remember(resumeCount, linkState) { InstallManager.canInstallApps(context) || DebugLink.wasPaired(context) }
                     LaunchedEffect(setupNames, canInstall) {
                         if (canInstall && !walkInstallStarted && emulators.isNotEmpty()) {
                             walkInstallStarted = true
@@ -1600,6 +1647,7 @@ fun LoadoutApp(
                     }
                     val waiting = emulators.filter { InstallManager.states[it.name] !is InstallState.Installed && it.source?.downloadable == true }
                     WalkInstallScreen(
+                        quiet = linkState == LinkState.CONNECTED,
                         rows = rows,
                         busy = emulators.any {
                             val state = InstallManager.states[it.name]

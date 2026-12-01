@@ -2,7 +2,7 @@ package app.loadout.storage
 
 /** The steps of setting up a new device, in the order they are done. */
 enum class WalkStep(val title: String) {
-    PERMISSIONS("Permissions"),
+    PERMISSIONS("Get connected"),
     SETUP("Choose a setup"),
     INSTALL("Install"),
     RESTORE("Restore"),

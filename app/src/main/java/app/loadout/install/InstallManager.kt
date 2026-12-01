@@ -189,7 +189,8 @@ object InstallManager {
         val source = emulator.source?.takeIf { it.downloadable } ?: return
         if (states[emulator.name]?.busy == true) return
         val app = context.applicationContext
-        if (!canInstallApps(app)) {
+        // Through wireless debugging an install needs no permission of Loadout's own.
+        if (!canInstallApps(app) && !quiet) {
             states[emulator.name] = InstallState.NeedsPermission
             return
         }
@@ -204,7 +205,7 @@ object InstallManager {
      */
     fun installAll(context: Context, emulators: List<Emulator>) {
         val app = context.applicationContext
-        if (!canInstallApps(app)) {
+        if (!canInstallApps(app) && !quiet) {
             emulators.forEach { states[it.name] = InstallState.NeedsPermission }
             return
         }

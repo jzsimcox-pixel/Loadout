@@ -224,6 +224,18 @@ object DebugLink {
         return text.removeSuffix(END)
     }
 
+    /**
+     * Allows Loadout the two things it otherwise sends the user to Android's settings for:
+     * reaching files, and installing apps. Whether each took is for the caller to check.
+     */
+    fun allowOwn(context: Context): Boolean = try {
+        val app = quote(context.packageName)
+        run(context, "appops set $app MANAGE_EXTERNAL_STORAGE allow; appops set $app REQUEST_INSTALL_PACKAGES allow")
+        true
+    } catch (_: Throwable) {
+        false
+    }
+
     fun isDir(context: Context, path: String): Boolean =
         run(context, "[ -d ${quote(path)} ] && printf Y || printf N") == "Y"
 

@@ -99,60 +99,92 @@ private fun NextButton(text: String, onClick: () -> Unit) {
     ActionButton(text = text, onClick = onClick, primary = true, modifier = Modifier.focusRequester(focus))
 }
 
+/** How wireless debugging stands: never paired, paired but not connected, or connected. */
+enum class LinkState { NONE, PAIRED, CONNECTED }
+
+/**
+ * The first step. Wireless debugging comes first, because with it Loadout can allow itself
+ * the rest and install without a prompt for each app. byHand: the user chose to do without
+ * it, and allows each thing in Android's settings.
+ */
 @Composable
 fun WalkPermissionsScreen(
+    link: LinkState,
+    byHand: Boolean,
     files: Boolean,
     installs: Boolean,
     notifications: Boolean,
+    working: String?,
+    message: String?,
+    onLink: () -> Unit,
+    onByHand: () -> Unit,
     onFiles: () -> Unit,
     onInstalls: () -> Unit,
     onNotifications: () -> Unit,
     onNext: () -> Unit,
-    linked: Boolean = false,
-    onLink: () -> Unit = {},
 ) {
+    val connected = link == LinkState.CONNECTED
     WalkFrame(
         step = WalkStep.PERMISSIONS,
-        title = "Permissions",
-        intro = "Android has to allow two things before Loadout can set this device up. Each opens a settings page; come back when it is switched on.",
-        message = null,
+        title = "Get connected",
+        intro = if (connected) {
+            "Wireless debugging is connected. Loadout installs emulators through it with no prompt for each, and can reach the folders Android keeps closed."
+        } else {
+            "Pair wireless debugging once and Loadout can install emulators without a prompt for each, and reach the folders Android keeps closed. Or do without it and allow things by hand."
+        },
+        message = working ?: message,
         body = {
             SetupRow(
+                name = "Wireless debugging",
+                value = when {
+                    connected -> "Connected"
+                    link == LinkState.PAIRED -> "Paired, not connected · A to connect"
+                    byHand -> "Skipped. Android will ask before each install · A to set it up after all"
+                    else -> "Not set up · A to open the guide. It takes a minute or two and needs Wi-Fi"
+                },
+                onClick = { if (!connected && working == null) onLink() },
+                mark = if (connected) RowMark.DONE else RowMark.OFF,
+            )
+            SetupRow(
                 name = "Read and write files",
-                value = if (files) "Allowed" else "To find your games, saves and BIOS files · A to allow",
-                onClick = { if (!files) onFiles() },
+                value = when {
+                    files -> "Allowed"
+                    !byHand && !connected -> "Loadout allows this itself once connected"
+                    else -> "To find your games, saves and BIOS files · A to allow"
+                },
+                onClick = { if (!files && working == null) onFiles() },
                 mark = if (files) RowMark.DONE else RowMark.OFF,
             )
             SetupRow(
                 name = "Install apps",
-                value = if (installs) "Allowed" else "To install the emulators · A to allow",
-                onClick = { if (!installs) onInstalls() },
-                mark = if (installs) RowMark.DONE else RowMark.OFF,
+                value = when {
+                    installs -> "Allowed"
+                    connected -> "Not needed while connected"
+                    !byHand -> "Loadout allows this itself once connected"
+                    else -> "To install the emulators · A to allow"
+                },
+                onClick = { if (!installs && working == null) onInstalls() },
+                mark = if (installs) RowMark.DONE else if (connected) RowMark.NONE else RowMark.OFF,
             )
             SetupRow(
                 name = "Notifications",
-                value = if (notifications) "Allowed" else "Optional. For update notices and the wireless debugging guide · A to allow",
-                onClick = { if (!notifications) onNotifications() },
+                value = if (notifications) "Allowed" else "Optional. For the pairing code and update notices · A to allow",
+                onClick = { if (!notifications && working == null) onNotifications() },
                 mark = if (notifications) RowMark.DONE else RowMark.OFF,
-            )
-            SetupRow(
-                name = "Install without being asked each time",
-                value = if (linked) {
-                    "Paired. Emulators install through wireless debugging, with no prompt for each"
-                } else {
-                    "Optional. Pair wireless debugging once, and Android stops asking before every emulator · A to set up"
-                },
-                onClick = { if (!linked) onLink() },
-                mark = if (linked) RowMark.DONE else RowMark.OFF,
             )
         },
         bar = {
-            KeyHint("A", "Allow")
+            KeyHint("A", "Open")
             KeyHint("B", "Back")
             Spacer(Modifier.weight(1f))
             when {
+                working != null -> {}
+                !byHand && !connected -> {
+                    ActionButton(text = "Do it by hand", onClick = onByHand)
+                    NextButton(if (link == LinkState.PAIRED) "Connect wireless debugging" else "Set up wireless debugging", onLink)
+                }
                 !files -> NextButton("Allow file access", onFiles)
-                !installs -> NextButton("Allow installs", onInstalls)
+                !installs && !connected -> NextButton("Allow installs", onInstalls)
                 else -> NextButton("Next: Choose a setup", onNext)
             }
         },
@@ -263,6 +295,7 @@ fun WalkInstallScreen(
     onAllow: () -> Unit,
     onRetry: () -> Unit,
     onNext: () -> Unit,
+    quiet: Boolean = false,
 ) {
     val installed = rows.count { it.mark == WalkMark.DONE }
     val left = rows.size - installed
@@ -272,6 +305,7 @@ fun WalkInstallScreen(
         intro = when {
             rows.isEmpty() -> "This setup has no systems in it, so there is nothing to install."
             needsPermission -> "Android needs your OK before Loadout can install apps. Press Allow installs, switch Loadout on, then come back."
+            quiet -> "$installed of ${rows.size} installed. They go in through wireless debugging, so Android doesn't ask about each one."
             else -> "$installed of ${rows.size} installed. Android asks before each one; Loadout brings up the next as soon as you answer."
         },
         message = null,

@@ -252,6 +252,7 @@ private fun StepItem(step: WalkStep, current: Boolean, done: Boolean, onClick: (
 /**
  * The frame every screen sits in: a sidebar listing the app's sections, with the current
  * one marked, and the screen itself beside it. counts: a number to show beside a section.
+ * link: how wireless debugging stands, shown under the device's name.
  */
 @Composable
 fun Shell(
@@ -260,6 +261,7 @@ fun Shell(
     onOpen: (Section) -> Unit,
     counts: Map<Section, Int> = emptyMap(),
     walk: WalkRail? = null,
+    link: LinkState = LinkState.NONE,
     content: @Composable () -> Unit,
 ) {
     Row(
@@ -285,6 +287,12 @@ fun Shell(
                 Column {
                     Label("Loadout", size = 16.sp, weight = FontWeight.Bold, maxLines = 1)
                     Label(device, size = 11.sp, color = Palette.Muted, maxLines = 1)
+                    // Whether wireless debugging is connected right now, so it is never open unnoticed.
+                    when (link) {
+                        LinkState.CONNECTED -> Label("● Debugging connected", size = 10.sp, color = Palette.Accent, weight = FontWeight.SemiBold, maxLines = 1)
+                        LinkState.PAIRED -> Label("○ Debugging paired, off", size = 10.sp, color = Palette.Muted, maxLines = 1)
+                        LinkState.NONE -> {}
+                    }
                 }
             }
             if (walk == null) {

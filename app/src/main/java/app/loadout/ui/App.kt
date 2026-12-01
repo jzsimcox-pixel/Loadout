@@ -723,11 +723,17 @@ fun LoadoutApp(
         onOpen = { open(it) },
         counts = mapOf(Section.UPDATES to (updateTally?.count ?: 0)),
         link = linkState,
-        walk = if (screen == Screen.Walk) {
+        // The pairing guide opened from the walkthrough is part of it, so its steps stay in the sidebar.
+        walk = if (screen == Screen.Walk || (screen == Screen.Link && linkReturn == Screen.Walk)) {
             WalkRail(
                 current = walkStep,
                 reached = walkReached,
-                onOpen = { if (walkWorking == null && it != walkStep) walkGo(it) },
+                onOpen = {
+                    if (walkWorking == null && (it != walkStep || screen == Screen.Link)) {
+                        if (it != walkStep) walkGo(it)
+                        screen = Screen.Walk
+                    }
+                },
                 onLeave = { if (walkWorking == null) leaveWalk() },
             )
         } else {
@@ -1893,6 +1899,7 @@ fun LoadoutApp(
                     },
                     onRefresh = { linkReload += 1 },
                     onBack = { backToSettings() },
+                    forSetup = linkReturn == Screen.Walk,
                 )
             }
         }

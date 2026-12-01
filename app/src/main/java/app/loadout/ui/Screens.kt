@@ -1524,7 +1524,7 @@ private val linkStepNames = listOf(
     LinkStep.CONNECT to "Connect",
 )
 
-private fun linkHint(step: LinkStep, checks: LinkChecks, pairState: PairState, canToggle: Boolean): String = when (step) {
+private fun linkHint(step: LinkStep, checks: LinkChecks, pairState: PairState, canToggle: Boolean, forSetup: Boolean = false): String = when (step) {
     LinkStep.DEVELOPER ->
         "Android hides Wireless debugging until Developer options are on. Press the button, find \"Build number\" and tap it 7 times until Android says you are a developer. " +
             "A Loadout notification repeats this while you are there; tap it to come back."
@@ -1547,8 +1547,15 @@ private fun linkHint(step: LinkStep, checks: LinkChecks, pairState: PairState, c
     }
     LinkStep.CONNECT -> checks.error ?: "Connecting…"
     LinkStep.DONE ->
-        "Connected. Loadout can now reach every emulator's settings." +
-            (if (canToggle) " It will switch Wireless debugging off again when you leave Emulator settings." else " Loadout couldn't get permission to switch Wireless debugging off by itself, so switch it off in Developer options when you are done.")
+        (if (forSetup) {
+            "Connected. Loadout can now install emulators without a prompt for each, and reach every emulator's folders."
+        } else {
+            "Connected. Loadout can now reach every emulator's settings."
+        }) + when {
+            !canToggle -> " Loadout couldn't get permission to switch Wireless debugging off by itself, so switch it off in Developer options when you are done."
+            forSetup -> " It will switch Wireless debugging off again when the setup is finished or left."
+            else -> " It will switch Wireless debugging off again when you leave this part of Loadout."
+        }
 }
 
 private fun linkButton(step: LinkStep, canToggle: Boolean): String = when (step) {
@@ -1571,6 +1578,7 @@ fun LinkScreen(
     onAction: (LinkStep) -> Unit,
     onRefresh: () -> Unit,
     onBack: () -> Unit,
+    forSetup: Boolean = false,
 ) {
     val step = checks?.let { LinkSteps.next(it) }
     val firstFocus = remember { FocusRequester() }
@@ -1585,7 +1593,11 @@ fun LinkScreen(
     ) {
         TopBar("Wireless debugging", if (step == LinkStep.DONE) "Connected" else "One-time setup")
         Label(
-            text = "This lets Loadout reach the settings folders Android keeps closed to other apps. You set it up once per device.",
+            text = if (forSetup) {
+                "This lets Loadout install emulators without a prompt for each, and reach the folders Android keeps closed. You set it up once per device."
+            } else {
+                "This lets Loadout reach the settings folders Android keeps closed to other apps. You set it up once per device."
+            },
             size = 13.sp,
             color = Palette.Muted,
         )
@@ -1644,7 +1656,7 @@ fun LinkScreen(
                         modifier = Modifier.padding(top = 6.dp),
                     )
                 }
-                Label(linkHint(step, checks, pairState, canToggle), size = 14.sp, modifier = Modifier.padding(vertical = 6.dp))
+                Label(linkHint(step, checks, pairState, canToggle, forSetup), size = 14.sp, modifier = Modifier.padding(vertical = 6.dp))
             }
         }
         BottomBar {

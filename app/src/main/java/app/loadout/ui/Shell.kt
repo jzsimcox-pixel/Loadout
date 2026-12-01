@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -170,7 +171,7 @@ private fun SectionIcon(section: Section, color: Color, size: Dp = 18.dp) {
 }
 
 @Composable
-private fun NavItem(section: Section, selected: Boolean, onClick: () -> Unit) {
+private fun NavItem(section: Section, selected: Boolean, count: Int, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(10.dp)
     val ink = if (selected) Palette.OnAccent else Palette.Soft
@@ -189,15 +190,34 @@ private fun NavItem(section: Section, selected: Boolean, onClick: () -> Unit) {
     ) {
         SectionIcon(section, ink)
         Label(section.title, size = 14.sp, color = ink, weight = if (selected) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1)
+        if (count > 0) {
+            Spacer(Modifier.weight(1f))
+            // How many things are waiting in this section.
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(9.dp))
+                    .background(if (selected) Palette.OnAccent else Palette.Accent)
+                    .padding(horizontal = 7.dp, vertical = 1.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Label(count.toString(), size = 12.sp, color = if (selected) Palette.Accent else Palette.OnAccent, weight = FontWeight.Bold, maxLines = 1)
+            }
+        }
     }
 }
 
 /**
  * The frame every screen sits in: a sidebar listing the app's sections, with the current
- * one marked, and the screen itself beside it.
+ * one marked, and the screen itself beside it. counts: a number to show beside a section.
  */
 @Composable
-fun Shell(device: String, current: Section, onOpen: (Section) -> Unit, content: @Composable () -> Unit) {
+fun Shell(
+    device: String,
+    current: Section,
+    onOpen: (Section) -> Unit,
+    counts: Map<Section, Int> = emptyMap(),
+    content: @Composable () -> Unit,
+) {
     Row(
         Modifier
             .fillMaxSize()
@@ -224,7 +244,7 @@ fun Shell(device: String, current: Section, onOpen: (Section) -> Unit, content: 
                 }
             }
             for (section in Section.entries) {
-                NavItem(section, selected = section == current, onClick = { onOpen(section) })
+                NavItem(section, selected = section == current, count = counts[section] ?: 0, onClick = { onOpen(section) })
             }
         }
         Box(

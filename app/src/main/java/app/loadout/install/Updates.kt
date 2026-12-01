@@ -25,7 +25,10 @@ enum class UpdateStatus {
     FAILED,
 }
 
-/** managedBy: who updates it when that is not Loadout. detail: the reason a check failed. */
+/**
+ * managedBy: who updates it when that is not Loadout. detail: the reason a check failed.
+ * latest: the newest release's name, when the check reached the project.
+ */
 data class UpdateRow(
     val emulator: Emulator,
     val name: String,
@@ -33,6 +36,7 @@ data class UpdateRow(
     val status: UpdateStatus,
     val managedBy: String? = null,
     val detail: String? = null,
+    val latest: String? = null,
 )
 
 sealed interface UpdatesView {
@@ -76,12 +80,22 @@ object Updates {
                 source == null || !source.downloadable -> UpdateRow(emulator, name, installed.version, UpdateStatus.NO_SOURCE)
                 else -> try {
                     val latest = latest(source, { url, accept -> Net.getText(url, accept) }, { Net.fingerprint(it) })
-                    UpdateRow(emulator, name, installed.version, compare(Prefs.loadRelease(context, emulator.name), latest))
+                    UpdateRow(emulator, name, installed.version, compare(Prefs.loadRelease(context, emulator.name), latest), latest = latest)
                 } catch (error: Exception) {
                     UpdateRow(emulator, name, installed.version, UpdateStatus.FAILED, detail = error.message)
                 }
             }
         }
         return UpdatesView.Ready(rows)
+    }
+
+    /**
+     * Takes what is installed to be the newest release, for emulators installed before Loadout
+     * kept track. Nothing is downloaded; Loadout then speaks up at the next release.
+     */
+    fun markCurrent(context: Context, rows: List<UpdateRow>): Int {
+        val marked = rows.filter { it.status == UpdateStatus.UNCHECKED && it.latest != null }
+        for (row in marked) Prefs.saveRelease(context, row.emulator.name, row.latest!!)
+        return marked.size
     }
 }

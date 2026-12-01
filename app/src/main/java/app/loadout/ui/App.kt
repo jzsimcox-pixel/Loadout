@@ -55,6 +55,9 @@ import app.loadout.install.ShaderSetup
 import app.loadout.install.OverlaySetup
 import app.loadout.install.SettingsView
 import app.loadout.install.Updates
+import androidx.core.app.NotificationManagerCompat
+import app.loadout.install.UpdateStatus
+import app.loadout.install.UpdateWatch
 import app.loadout.install.UpdatesView
 import app.loadout.storage.BackupKind
 import app.loadout.storage.BackupPlanner
@@ -98,7 +101,13 @@ private sealed interface Screen {
 }
 
 @Composable
-fun LoadoutApp(catalog: Catalog, resumeCount: Int, crashReport: String?, onCrashSeen: () -> Unit) {
+fun LoadoutApp(
+    catalog: Catalog,
+    resumeCount: Int,
+    crashReport: String?,
+    onCrashSeen: () -> Unit,
+    openRequest: Pair<String, Int>? = null,
+) {
     var showCrash by remember { mutableStateOf(crashReport != null) }
     if (showCrash && crashReport != null) {
         CrashScreen(report = crashReport) {
@@ -156,6 +165,9 @@ fun LoadoutApp(catalog: Catalog, resumeCount: Int, crashReport: String?, onCrash
     var driversReload by remember { mutableIntStateOf(0) }
     var updatesView by remember { mutableStateOf<UpdatesView>(UpdatesView.Loading) }
     var updatesReload by remember { mutableIntStateOf(0) }
+    // What the last look for updates found, for the count in the sidebar.
+    var updateTally by remember { mutableStateOf(UpdateWatch.tally(context)) }
+    var updateNotify by remember { mutableStateOf(UpdateWatch.notifying(context)) }
     var settingsView by remember { mutableStateOf<SettingsView>(SettingsView.Loading) }
     var settingsMessage by remember { mutableStateOf<String?>(null) }
     var settingsReload by remember { mutableIntStateOf(0) }
@@ -243,6 +255,16 @@ fun LoadoutApp(catalog: Catalog, resumeCount: Int, crashReport: String?, onCrash
             )
         } catch (_: ActivityNotFoundException) {
             openSettingsPage(Settings.ACTION_SETTINGS)
+        }
+    }
+
+    val updateNoticePrompt = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) {
+            UpdateWatch.setNotifying(context, true)
+            updateNotify = true
+        } else {
+            // Android stops asking after a refusal, so the switch stays off and its settings page opens.
+            openNotificationSettings()
         }
     }
 
@@ -417,7 +439,33 @@ fun LoadoutApp(catalog: Catalog, resumeCount: Int, crashReport: String?, onCrash
         }
     }
 
-    Shell(device = device.displayName, current = sectionOf(screen), onOpen = { open(it) }) {
+    // The emulators this setup uses. A quiet look for their updates feeds the sidebar's count;
+    // it is skipped when a look from the last few hours is still good.
+    val setupEmulators = catalog.systems.filter { it.id in chosen }.map { chosenEmulator(it) }
+    val setupNames = setupEmulators.map { it.name }
+    LaunchedEffect(setupNames, resumeCount) {
+        if (setupEmulators.isNotEmpty()) {
+            updateTally = withContext(Dispatchers.IO) {
+                UpdateWatch.watch(context, setupEmulators)
+                try {
+                    UpdateWatch.refresh(context, setupEmulators)
+                } catch (_: Exception) {
+                    UpdateWatch.tally(context)
+                }
+            }
+        }
+    }
+    // A tap on the update notification lands on the Updates screen.
+    LaunchedEffect(openRequest) {
+        if (openRequest?.first == UpdateWatch.OPEN_UPDATES) open(Section.UPDATES)
+    }
+
+    Shell(
+        device = device.displayName,
+        current = sectionOf(screen),
+        onOpen = { open(it) },
+        counts = mapOf(Section.UPDATES to (updateTally?.count ?: 0)),
+    ) {
         when (val current = screen) {
             Screen.Detect -> DetectScreen(
                 device = device,
@@ -905,12 +953,38 @@ fun LoadoutApp(catalog: Catalog, resumeCount: Int, crashReport: String?, onCrash
                 }
                 LaunchedEffect(updatesReload, resumeCount, settled) {
                     InstallManager.permissionGranted(context, emulators)
-                    updatesView = withContext(Dispatchers.IO) { Updates.load(context, emulators) }
+                    val view = withContext(Dispatchers.IO) { Updates.load(context, emulators) }
+                    updatesView = view
+                    // The screen has just looked, so the sidebar's count and any notice follow it.
+                    if (view is UpdatesView.Ready && view.rows.any { it.status != UpdateStatus.FAILED }) {
+                        updateTally = withContext(Dispatchers.IO) { UpdateWatch.record(context, view.rows) }
+                    }
+                    UpdateWatch.clearNotice(context)
                 }
                 UpdatesScreen(
                     view = updatesView,
                     installStates = InstallManager.states,
                     notices = InstallManager.notices,
+                    notifying = updateNotify,
+                    onNotify = {
+                        when {
+                            updateNotify -> {
+                                UpdateWatch.setNotifying(context, false)
+                                updateNotify = false
+                            }
+                            NotificationManagerCompat.from(context).areNotificationsEnabled() -> {
+                                UpdateWatch.setNotifying(context, true)
+                                updateNotify = true
+                            }
+                            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU ->
+                                updateNoticePrompt.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            else -> openNotificationSettings()
+                        }
+                    },
+                    onMarkCurrent = { rows ->
+                        Updates.markCurrent(context, rows)
+                        updatesReload += 1
+                    },
                     onUpdate = { rows -> InstallManager.installAll(context, rows.map { it.emulator }) },
                     onAllowInstalls = {
                         try {

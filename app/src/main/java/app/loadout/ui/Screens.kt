@@ -1168,8 +1168,13 @@ fun UpdatesScreen(
     onUpdate: (List<UpdateRow>) -> Unit,
     onAllowInstalls: () -> Unit,
     onBack: () -> Unit,
+    notifying: Boolean = false,
+    onNotify: () -> Unit = {},
+    onMarkCurrent: (List<UpdateRow>) -> Unit = {},
 ) {
     val rows = (view as? UpdatesView.Ready)?.rows.orEmpty()
+    // Installed before Loadout kept track, and the project answered, so they can be taken as current.
+    val markable = rows.filter { it.status == UpdateStatus.UNCHECKED && it.latest != null }
     val needsPermission = rows.any { installStates[it.emulator.name] == InstallState.NeedsPermission }
     val pending = rows.filter { it.status == UpdateStatus.AVAILABLE || it.status == UpdateStatus.UNCHECKED }
     val known = pending.count { it.status == UpdateStatus.AVAILABLE }
@@ -1192,7 +1197,7 @@ fun UpdatesScreen(
                     "Android needs your OK before Loadout can install apps. Press Allow installs, switch Loadout on, then come back and press the update button again."
                 else ->
                     "Android asks before each install, one at a time. An emulator installed before Loadout kept track " +
-                        "has to be downloaded once to compare. Press A on a row to update just that one."
+                        "has to be downloaded once to compare, or marked as current to skip that and be told about the next release."
             },
             size = 13.sp,
             color = if (needsPermission) Palette.Text else Palette.Muted,
@@ -1207,6 +1212,13 @@ fun UpdatesScreen(
                 .padding(horizontal = 8.dp, vertical = 4.dp)
                 .verticalScroll(rememberScrollState()),
         ) {
+            SetupRow(
+                name = "Tell me when updates are out",
+                value = if (notifying) "On · Loadout looks once a day and sends a notification" else "Off · press A to switch on",
+                onClick = onNotify,
+                modifier = Modifier.focusRequester(firstFocus),
+                mark = if (notifying) RowMark.ON else RowMark.OFF,
+            )
             if (view is UpdatesView.Ready && rows.isEmpty()) {
                 Label(
                     "None of your selected systems has its emulator installed yet.",
@@ -1215,12 +1227,11 @@ fun UpdatesScreen(
                     modifier = Modifier.padding(12.dp),
                 )
             }
-            rows.forEachIndexed { index, row ->
+            rows.forEach { row ->
                 SetupRow(
                     name = row.name,
                     value = updateText(row, installStates[row.emulator.name], notices[row.emulator.name]),
                     onClick = { if (row in pending && !busy) onUpdate(listOf(row)) },
-                    modifier = if (index == 0) Modifier.focusRequester(firstFocus) else Modifier,
                     mark = if (row.status == UpdateStatus.CURRENT) RowMark.DONE else RowMark.NONE,
                 )
             }
@@ -1239,11 +1250,10 @@ fun UpdatesScreen(
                     primary = !needsPermission,
                 )
             }
-            ActionButton(
-                text = "Back",
-                onClick = onBack,
-                modifier = if (rows.isEmpty()) Modifier.focusRequester(firstFocus) else Modifier,
-            )
+            if (markable.isNotEmpty() && !busy) {
+                ActionButton(text = "Mark ${markable.size} as current", onClick = { onMarkCurrent(markable) })
+            }
+            ActionButton(text = "Back", onClick = onBack)
         }
     }
 }

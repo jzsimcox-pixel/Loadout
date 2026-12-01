@@ -108,6 +108,8 @@ fun WalkPermissionsScreen(
     onInstalls: () -> Unit,
     onNotifications: () -> Unit,
     onNext: () -> Unit,
+    linked: Boolean = false,
+    onLink: () -> Unit = {},
 ) {
     WalkFrame(
         step = WalkStep.PERMISSIONS,
@@ -132,6 +134,16 @@ fun WalkPermissionsScreen(
                 value = if (notifications) "Allowed" else "Optional. For update notices and the wireless debugging guide · A to allow",
                 onClick = { if (!notifications) onNotifications() },
                 mark = if (notifications) RowMark.DONE else RowMark.OFF,
+            )
+            SetupRow(
+                name = "Install without being asked each time",
+                value = if (linked) {
+                    "Paired. Emulators install through wireless debugging, with no prompt for each"
+                } else {
+                    "Optional. Pair wireless debugging once, and Android stops asking before every emulator · A to set up"
+                },
+                onClick = { if (!linked) onLink() },
+                mark = if (linked) RowMark.DONE else RowMark.OFF,
             )
         },
         bar = {

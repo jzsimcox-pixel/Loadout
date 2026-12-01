@@ -4,6 +4,7 @@ import app.loadout.install.ApplyPlan
 import app.loadout.install.BiosView
 import app.loadout.install.EsdeView
 import app.loadout.install.SettingsView
+import app.loadout.install.QuietInstall
 import app.loadout.install.WalkHookup
 import app.loadout.storage.BackupEntry
 import app.loadout.storage.BackupKind
@@ -156,6 +157,9 @@ class WalkTest {
         assertTrue(outcome.needsYou.contains("BIOS not found for PS2."))
         assertTrue(outcome.needsYou.any { it.startsWith("ES-DE: check WII") })
         assertTrue(outcome.needsYou.any { it.startsWith("RetroArch:") })
+        // The cores the setup uses are named, so only those are fetched.
+        val named = WalkHookup.outcome(listOf("RetroArch"), emptyList(), null, null, fresh = listOf("RetroArch"), cores = listOf("Snes9x", "SwanStation"))
+        assertTrue(named.needsYou.single().contains("get Snes9x, SwanStation."))
         // A RetroArch that was already on the device needs nothing, and ES-DE that is set up is not nagged about.
         val settled = WalkHookup.outcome(installed = listOf("Dolphin", "RetroArch"), missing = emptyList(), restore = restore, plan = plan)
         assertFalse(settled.needsYou.any { it.startsWith("RetroArch:") })
@@ -165,5 +169,19 @@ class WalkTest {
         val bare = WalkHookup.outcome(installed = listOf("Dolphin"), missing = emptyList(), restore = null, plan = null)
         assertEquals(listOf("1 emulator installed"), bare.done)
         assertEquals(emptyList<String>(), bare.needsYou)
+    }
+
+    @Test
+    fun anInstallThroughWirelessDebuggingIsReadFromWhatAndroidPrints() {
+        assertTrue(QuietInstall.succeeded("Performing Streamed Install\nSuccess\n"))
+        assertFalse(QuietInstall.succeeded("Failure [INSTALL_FAILED_UPDATE_INCOMPATIBLE: signatures do not match]"))
+        assertFalse(QuietInstall.succeeded("cp: /storage/x.apk: No such file or directory"))
+        assertFalse(QuietInstall.succeeded(""))
+        assertEquals("INSTALL_FAILED_UPDATE_INCOMPATIBLE: signatures do not match", QuietInstall.reason("Failure [INSTALL_FAILED_UPDATE_INCOMPATIBLE: signatures do not match]"))
+        assertEquals("cp: bad path", QuietInstall.reason("\ncp: bad path\n"))
+        assertEquals("no answer", QuietInstall.reason(""))
+        // Paths are quoted, and the staged copy is cleared away whether or not the install worked.
+        val command = QuietInstall.command("/sdcard/Loadout/.install/a b.apk", "/data/local/tmp/x.apk") { "'$it'" }
+        assertEquals("cp '/sdcard/Loadout/.install/a b.apk' '/data/local/tmp/x.apk' && pm install -r '/data/local/tmp/x.apk' 2>&1; rm -f '/data/local/tmp/x.apk'", command)
     }
 }

@@ -110,7 +110,8 @@ object WalkHookup {
      * Sums the device up once the steps are done. installed and missing: the setup's emulators
      * by name. restore: the backup's rows, or null when nothing was restored. plan: read again
      * after applying, so it shows what is still open. fresh: the emulators this walkthrough
-     * installed, which are the only ones that still need their own first-run steps.
+     * installed, which are the only ones that still need their own first-run steps. cores:
+     * the RetroArch cores the setup uses, to name them.
      */
     fun outcome(
         installed: List<String>,
@@ -118,6 +119,7 @@ object WalkHookup {
         restore: List<RestoreRow>?,
         plan: ApplyPlan?,
         fresh: Collection<String> = emptyList(),
+        cores: List<String> = emptyList(),
     ): WalkOutcome {
         val done = ArrayList<String>()
         val needs = ArrayList<String>()
@@ -169,7 +171,13 @@ object WalkHookup {
         }
 
         // A RetroArch that was already here has its cores; one just installed has none yet.
-        if ("RetroArch" in fresh) needs += "RetroArch: run its Online Updater for cores, shaders and overlays."
+        if ("RetroArch" in fresh) {
+            needs += if (cores.isEmpty()) {
+                "RetroArch: run its Online Updater for cores, shaders and overlays."
+            } else {
+                "RetroArch: in Online Updater, Core Downloader, get ${cores.joinToString(", ")}. Then update shaders and overlays if you use them."
+            }
+        }
         return WalkOutcome(done, needs)
     }
 }

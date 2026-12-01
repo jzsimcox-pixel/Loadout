@@ -545,7 +545,7 @@ fun DetailScreen(
                         ActionButton(
                             text = when (installState) {
                                 InstallState.NeedsPermission -> "Allow installs"
-                                InstallState.Checking, is InstallState.Downloading -> "Working…"
+                                InstallState.Checking, is InstallState.Downloading, InstallState.Installing -> "Working…"
                                 InstallState.WaitingForApproval -> "Try again"
                                 is InstallState.Installed -> "Check for update"
                                 else -> "Install ${chosen.name}"
@@ -612,6 +612,7 @@ private fun installStatusText(emulator: Emulator, state: InstallState): String =
         "Android needs your OK before Loadout can install apps. Press Allow installs, switch it on, come back, then press Install."
     InstallState.Checking -> "Checking the latest release…"
     is InstallState.Downloading -> "Downloading… ${state.percent}%"
+    InstallState.Installing -> "Installing through wireless debugging…"
     InstallState.WaitingForApproval ->
         "Waiting for you to approve the install. If no prompt is showing, press Try again."
     is InstallState.Installed -> when (state.managedBy) {
@@ -1159,6 +1160,7 @@ private fun updateText(row: UpdateRow, state: InstallState?, notice: String?): S
         state is InstallState.Installed && state.managedBy == "another source" ->
             "$version · a different edition is installed, so Loadout left it alone"
         state == InstallState.Checking -> "checking…"
+        state == InstallState.Installing -> "installing…"
         state is InstallState.Downloading -> "downloading ${state.percent}%"
         state == InstallState.WaitingForApproval -> "waiting for your OK in Android's prompt"
         state == InstallState.NeedsPermission -> "waiting for Android's permission to install apps"

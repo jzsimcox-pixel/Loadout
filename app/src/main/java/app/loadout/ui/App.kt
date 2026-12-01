@@ -340,6 +340,7 @@ fun LoadoutApp(
                 raReload += 1
                 screen = origin
             }
+            Screen.Walk -> screen = Screen.Walk
             else -> {
                 settingsView = SettingsView.Loading
                 settingsMessage = null
@@ -560,6 +561,7 @@ fun LoadoutApp(
     )
 
     fun leaveWalk() {
+        InstallManager.quiet = false
         scope.launch(Dispatchers.IO) { DebugLink.finish(context) }
         screen = if (walkStep == WalkStep.FINISH) Screen.Review else Screen.Detect
     }
@@ -615,6 +617,7 @@ fun LoadoutApp(
         Screen.Tools, Screen.Hotkeys, Screen.Look, Screen.Shaders, Screen.Overlays -> Section.RETROARCH
         Screen.Link -> when (linkReturn) {
             Screen.Settings -> Section.SETTINGS
+            Screen.Walk -> Section.DEVICE
             Screen.Hotkeys, Screen.Look, Screen.Shaders, Screen.Overlays -> Section.RETROARCH
             else -> Section.BACKUP
         }
@@ -1444,7 +1447,10 @@ fun LoadoutApp(
                 WalkStep.PERMISSIONS -> {
                     val installsOk = remember(resumeCount) { InstallManager.canInstallApps(context) }
                     val noticesOk = remember(resumeCount) { NotificationManagerCompat.from(context).areNotificationsEnabled() }
+                    val paired = remember(resumeCount, linkReload) { DebugLink.wasPaired(context) }
                     WalkPermissionsScreen(
+                        linked = paired,
+                        onLink = { openLinkGuide(Screen.Walk) },
                         files = hasAccess,
                         installs = installsOk,
                         notifications = noticesOk,
@@ -1557,6 +1563,8 @@ fun LoadoutApp(
                     LaunchedEffect(setupNames, canInstall) {
                         if (canInstall && !walkInstallStarted && emulators.isNotEmpty()) {
                             walkInstallStarted = true
+                            // A device paired for wireless debugging installs through it, with no prompt for each app.
+                            InstallManager.quiet = DebugLink.wasPaired(context)
                             val absent = withContext(Dispatchers.IO) { emulators.filter { InstallManager.findInstalled(context, it) == null } }
                             emulators.filter { it !in absent }.forEach { InstallManager.refresh(context, it) }
                             if (absent.isNotEmpty()) {
@@ -1579,6 +1587,7 @@ fun LoadoutApp(
                             is InstallState.Installed -> WalkInstallRow(name, "installed", WalkMark.DONE)
                             is InstallState.Downloading -> WalkInstallRow(name, "downloading ${state.percent}%", WalkMark.ACTIVE)
                             InstallState.WaitingForApproval -> WalkInstallRow(name, "waiting for your OK", WalkMark.ACTIVE)
+                            InstallState.Installing -> WalkInstallRow(name, "installing", WalkMark.ACTIVE)
                             InstallState.Checking -> WalkInstallRow(name, "queued", WalkMark.IDLE)
                             InstallState.NeedsPermission -> WalkInstallRow(name, "needs Android's permission", WalkMark.IDLE)
                             is InstallState.Failed -> WalkInstallRow(name, "failed: ${state.message}", WalkMark.IDLE)
@@ -1725,6 +1734,8 @@ fun LoadoutApp(
                                 restore = restore,
                                 plan = plan,
                                 fresh = walkFresh,
+                                // The cores this setup plays with, by the names RetroArch lists them under.
+                                cores = setupEmulators.mapNotNull { Regex("^RetroArch \\((.+)\\)$").find(it.name)?.groupValues?.get(1) }.distinct(),
                             )
                         }
                     }

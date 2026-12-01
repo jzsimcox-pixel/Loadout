@@ -9,6 +9,8 @@ import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import app.loadout.debug.DebugLink
+import android.os.Environment
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
@@ -30,12 +32,15 @@ sealed interface InstallState {
     data class Downloading(val percent: Int) : InstallState
     data object WaitingForApproval : InstallState
 
+    /** Being installed through wireless debugging, where Android shows no prompt. */
+    data object Installing : InstallState
+
     /** managedBy: who keeps this copy updated when it is not Loadout, for example "the Play Store". */
     data class Installed(val version: String, val managedBy: String? = null) : InstallState
     data class Failed(val message: String) : InstallState
 
     /** True while Loadout is working and the user should wait. */
-    val busy: Boolean get() = this is Checking || this is Downloading
+    val busy: Boolean get() = this is Checking || this is Downloading || this is Installing
 }
 
 /** An emulator found on the device. */
@@ -56,6 +61,13 @@ object InstallManager {
 
     /** Current state per emulator name. Read by the screens. */
     val states = mutableStateMapOf<String, InstallState>()
+
+    /**
+     * When set, an install goes through the wireless debugging connection if there is one,
+     * so Android does not ask about each app. Without a connection it asks as usual.
+     */
+    @Volatile
+    var quiet = false
 
     /** A problem to show beside an emulator that is still installed, such as a failed update check. */
     val notices = mutableStateMapOf<String, String>()
@@ -268,6 +280,7 @@ object InstallManager {
             }
 
             if (marker != null) synchronized(releases) { releases[emulator.name] = marker }
+            if (quiet && installQuietly(app, file, emulator.name, packageId)) return
             set(emulator.name, InstallState.WaitingForApproval)
             commit(app, file, emulator.name, packageId)
         } catch (error: Exception) {
@@ -284,6 +297,34 @@ object InstallManager {
             } else {
                 set(emulator.name, InstallState.Failed(message))
             }
+        }
+    }
+
+    /**
+     * Installs through wireless debugging. The connection cannot read Loadout's own folders,
+     * so the file is handed over in shared storage and removed again afterwards. False when
+     * there is no connection or Android refused, and the usual prompt is then shown.
+     */
+    private fun installQuietly(app: Context, file: File, emulatorName: String, packageId: String): Boolean {
+        if (!SettingsHookup.reconnect(app)) return false
+        set(emulatorName, InstallState.Installing)
+        val shared = File(Environment.getExternalStorageDirectory(), "Loadout/.install/${file.name}")
+        return try {
+            shared.parentFile?.mkdirs()
+            file.copyTo(shared, overwrite = true)
+            val output = DebugLink.run(app, QuietInstall.command(shared.path, "/data/local/tmp/loadout-install.apk", DebugLink::quote))
+            if (QuietInstall.succeeded(output)) {
+                file.delete()
+                finished(app, emulatorName, packageId, null)
+                true
+            } else {
+                main.post { notices[emulatorName] = "Wireless debugging couldn't install it (${QuietInstall.reason(output)}), so Android will ask." }
+                false
+            }
+        } catch (_: Exception) {
+            false
+        } finally {
+            shared.delete()
         }
     }
 

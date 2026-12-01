@@ -227,6 +227,24 @@ object Backups {
 
     fun safeName(text: String): String = text.replace(unsafe, "_").trim().ifBlank { "backup" }
 
+    private val systemError = Regex("\\bE[A-Z]{3,}\\s*\\(([^)]+)\\)")
+
+    /**
+     * Why a copy failed, in the fewest words. Android names the cause in brackets after a
+     * code, as in "open failed: EINVAL (Invalid argument)", and that part is what is kept.
+     */
+    fun why(error: Throwable): String {
+        val text = error.message.orEmpty()
+        systemError.find(text)?.let { return it.groupValues[1] }
+        return text.substringAfterLast(": ").ifBlank { error.javaClass.simpleName }.take(80)
+    }
+
+    /** A few files by name, for a message: up to five, or the first four and how many more. */
+    fun names(paths: Collection<String>): String {
+        val names = paths.map { it.replace('\\', '/').substringAfterLast('/') }
+        return if (names.size <= 5) names.joinToString(", ") else names.take(4).joinToString(", ") + " and ${names.size - 4} more"
+    }
+
     /** A folder name not yet in use, so an earlier backup is never written over. */
     fun freshDir(volume: File, profile: String, date: String): File {
         val home = File(volume, FOLDER)
@@ -406,7 +424,8 @@ object BackupPlanner {
 
     /**
      * Copies the items into dir and writes the manifest last, so a backup that was interrupted
-     * is never offered for restoring. Returns the sources that could not be copied.
+     * is never offered for restoring. Returns the sources that could not be copied; reasons,
+     * when given, is filled with why for each.
      */
     fun run(
         items: List<BackupItem>,
@@ -415,6 +434,7 @@ object BackupPlanner {
         profile: String,
         savedOn: String,
         progress: (Int) -> Unit = {},
+        reasons: MutableMap<String, String>? = null,
     ): List<String> {
         val failed = ArrayList<String>()
         val done = ArrayList<BackupItem>()
@@ -422,8 +442,9 @@ object BackupPlanner {
             try {
                 item.door.copy(item.source, File(dir, "${item.folder}/${item.path}").path)
                 done += item
-            } catch (_: Exception) {
+            } catch (error: Exception) {
                 failed += item.source
+                reasons?.put(item.source, Backups.why(error))
             }
             progress(index + 1)
         }

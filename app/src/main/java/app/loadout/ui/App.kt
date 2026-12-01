@@ -1238,6 +1238,7 @@ fun LoadoutApp(
                                 // The setup is saved beside the backup, so a new device can take up both together.
                                 val setup = currentSetup()
                                 scope.launch {
+                                    val reasons = LinkedHashMap<String, String>()
                                     val (dir, failed) = withContext(Dispatchers.IO) {
                                         val dir = Backups.freshDir(place.root, device.profileId, java.time.LocalDate.now().toString())
                                         runCatching { SetupFiles.write(place.root, setup) }
@@ -1247,15 +1248,19 @@ fun LoadoutApp(
                                             device.displayName,
                                             device.profileId,
                                             java.time.LocalDate.now().toString(),
-                                        ) { done ->
-                                            if (done % 10 == 0) scope.launch { backupWorking = "Copying $done of ${items.size} files…" }
-                                        }
+                                            progress = { done ->
+                                                if (done % 10 == 0) scope.launch { backupWorking = "Copying $done of ${items.size} files…" }
+                                            },
+                                            reasons = reasons,
+                                        )
                                     }
                                     val done = items.size - failed.size
+                                    // Which files were left out, and what Android said about them.
+                                    val why = reasons.values.distinct().joinToString("; ")
                                     backupMessage = when {
-                                        done == 0 -> "Nothing could be copied to ${dir.path}. The card may be full or read-only."
+                                        done == 0 -> "Nothing could be copied to ${dir.path}. Android said: ${why.ifEmpty { "nothing more" }}."
                                         failed.isEmpty() -> "Done. $done ${if (done == 1) "file" else "files"} copied to ${dir.path}. The originals are where they were."
-                                        else -> "$done copied to ${dir.path}, ${failed.size} could not be copied. Close the emulators and try again."
+                                        else -> "$done copied, ${failed.size} left out: ${Backups.names(failed)}. Android said: $why. The rest is in ${dir.path}."
                                     }
                                     backupWorking = null
                                     backupReload += 1
@@ -1302,7 +1307,7 @@ fun LoadoutApp(
                             restoreMessage = if (failed.isEmpty()) {
                                 "Done. $done ${if (done == 1) "file" else "files"} restored. Open Emulator settings next to fit them to this screen."
                             } else {
-                                "$done restored, ${failed.size} could not be written. Close the emulators and try again."
+                                "$done restored, ${failed.size} could not be written: ${Backups.names(failed)}. Close the emulators and try again."
                             }
                             backupWorking = null
                             restoreReload += 1
@@ -1498,7 +1503,7 @@ fun LoadoutApp(
                                 walkMessage = if (failed.isEmpty()) {
                                     "Done. ${plural(done, "file", "files")} restored."
                                 } else {
-                                    "$done restored, ${failed.size} could not be written. Close the emulators and try again."
+                                    "$done restored, ${failed.size} could not be written: ${Backups.names(failed)}. Close the emulators and try again."
                                 }
                                 walkWorking = null
                                 walkReload += 1

@@ -6,6 +6,7 @@ import app.loadout.data.BiosFile
 import app.loadout.data.BiosSet
 import app.loadout.data.Recipes
 import app.loadout.install.AppMatcher
+import app.loadout.storage.BackupItem
 import app.loadout.storage.BackupKind
 import app.loadout.storage.BackupPlanner
 import app.loadout.storage.BackupSorter
@@ -373,5 +374,29 @@ class BackupTest {
         )
         assertEquals("PSP", pspPlan.groups.first().items.first().inside)
         assertEquals(BackupRoot(path = map.fallbackRoot), map.rootsFor("Some New Emulator").single())
+    }
+
+    @Test
+    fun aFailedCopySaysWhichFileAndWhy() {
+        // Android names the cause in brackets after its code.
+        assertEquals(
+            "Invalid argument",
+            Backups.why(java.io.IOException("/storage/1234-ABCD/Loadout/Backup/x/a:b.sav.loadout-part: open failed: EINVAL (Invalid argument)")),
+        )
+        assertEquals("Permission denied", Backups.why(java.io.FileNotFoundException("/a/b: open failed: EACCES (Permission denied)")))
+        assertEquals("Copying save.srm was cut short.", Backups.why(java.io.IOException("Copying save.srm was cut short.")))
+        assertEquals("IllegalStateException", Backups.why(IllegalStateException()))
+
+        assertEquals("a.sav, b.sav", Backups.names(listOf("/x/y/a.sav", "/x/b.sav")))
+        assertEquals("1, 2, 3, 4 and 2 more", Backups.names(listOf("/a/1", "/a/2", "/a/3", "/a/4", "/a/5", "/a/6")))
+
+        // The reasons are collected beside the list of files that failed.
+        val dir = temp.newFolder("why")
+        val missing = File(dir, "gone.sav").path
+        val item = BackupItem("Dolphin", BackupKind.SAVES, "Dolphin/saves", "", "", "", missing, "gone.sav", 10, DirectTree)
+        val reasons = HashMap<String, String>()
+        val failed = BackupPlanner.run(listOf(item), File(dir, "out"), "Device", "p", "2026-01-01", reasons = reasons)
+        assertEquals(listOf(missing), failed)
+        assertTrue(reasons.getValue(missing).isNotBlank())
     }
 }

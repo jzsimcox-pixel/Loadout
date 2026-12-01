@@ -46,6 +46,17 @@ object EsdeHookup {
         return listOfNotNull(app.sourceDir) + app.splitSourceDirs.orEmpty()
     }
 
+    /** What opens ES-DE, or null when it is not installed. */
+    fun launchIntent(context: Context): android.content.Intent? {
+        val manager = context.packageManager
+        val known = knownPackages.firstNotNullOfOrNull { manager.getLaunchIntentForPackage(it) }
+        if (known != null) return known
+        val app = manager.getInstalledApplications(0).firstOrNull {
+            manager.getApplicationLabel(it).toString().lowercase().filter(Char::isLetterOrDigit) == "esde"
+        } ?: return null
+        return manager.getLaunchIntentForPackage(app.packageName)
+    }
+
     /** ES-DE ships its emulator list inside its own install package. Read the file from there. */
     private fun bundledXml(apks: List<String>): String? {
         for (path in apks) {

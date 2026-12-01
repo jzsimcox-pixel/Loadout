@@ -136,6 +136,9 @@ fun DetectScreen(
     onGrantAccess: () -> Unit,
     onRescan: () -> Unit,
     onContinue: () -> Unit,
+    guided: String? = null,
+    guidedFirst: Boolean = false,
+    onGuided: () -> Unit = {},
 ) {
     val primaryFocus = remember { FocusRequester() }
     LaunchedEffect(hasAccess) { requestFocusSafely(primaryFocus) }
@@ -180,14 +183,25 @@ fun DetectScreen(
             Spacer(Modifier.weight(1f))
             if (hasAccess) {
                 ActionButton(text = "Rescan card", onClick = onRescan)
+                // The walkthrough leads on a device that is not set up yet; otherwise it sits beside Continue.
+                val lead = guided != null && guidedFirst
+                if (guided != null) {
+                    ActionButton(
+                        text = guided,
+                        onClick = onGuided,
+                        primary = lead,
+                        modifier = if (lead) Modifier.focusRequester(primaryFocus) else Modifier,
+                    )
+                }
                 ActionButton(
                     text = "Continue",
                     onClick = onContinue,
-                    primary = true,
-                    modifier = Modifier.focusRequester(primaryFocus),
+                    primary = !lead,
+                    modifier = if (lead) Modifier else Modifier.focusRequester(primaryFocus),
                 )
             } else {
                 ActionButton(text = "Skip scan", onClick = onContinue)
+                if (guided != null) ActionButton(text = guided, onClick = onGuided)
                 ActionButton(
                     text = "Allow file access",
                     onClick = onGrantAccess,

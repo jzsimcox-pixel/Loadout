@@ -9,6 +9,13 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
+import app.loadout.storage.RestoreStatus
+import app.loadout.storage.Walks
+import app.loadout.storage.WalkStep
+import app.loadout.install.WalkOutcome
+import app.loadout.install.WalkHookup
+import app.loadout.install.ApplyPlan
+import android.os.SystemClock
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -98,7 +105,11 @@ private sealed interface Screen {
     data object Overlays : Screen
     data class Restore(val backup: FoundBackup) : Screen
     data object Link : Screen
+    data object Walk : Screen
 }
+
+/** Where the walkthrough's place is kept between runs of the app. */
+private const val WALK_PLACE = "walk"
 
 @Composable
 fun LoadoutApp(
@@ -184,6 +195,25 @@ fun LoadoutApp(
     var restoreMessage by remember { mutableStateOf<String?>(null) }
     var restoreReload by remember { mutableIntStateOf(0) }
     var restoreReplace by remember { mutableStateOf(false) }
+    // The guided setup: the step it is on, the furthest it has got, and what it is working with.
+    var walkStep by remember { mutableStateOf(WalkStep.PERMISSIONS) }
+    var walkReached by remember { mutableStateOf(WalkStep.PERMISSIONS) }
+    var walkOptions by remember { mutableStateOf<List<WalkOption>>(emptyList()) }
+    var walkPicked by remember { mutableIntStateOf(0) }
+    var walkBackup by remember { mutableStateOf<FoundBackup?>(null) }
+    var walkOffKinds by remember { mutableStateOf(setOf(BackupKind.OTHER.id)) }
+    var walkReplace by remember { mutableStateOf(false) }
+    var walkRestore by remember { mutableStateOf<RestoreView>(RestoreView.Loading) }
+    var walkPlan by remember { mutableStateOf<ApplyPlan?>(null) }
+    var walkOff by remember { mutableStateOf(emptySet<String>()) }
+    var walkWorking by remember { mutableStateOf<String?>(null) }
+    var walkMessage by remember { mutableStateOf<String?>(null) }
+    var walkReload by remember { mutableIntStateOf(0) }
+    var walkInstallStarted by remember { mutableStateOf(false) }
+    // How long each step has taken, so the last screen can say where the time went.
+    var walkSpent by remember { mutableStateOf<Map<WalkStep, Long>>(emptyMap()) }
+    var walkEnteredAt by remember { mutableStateOf(0L) }
+    var walkOutcome by remember { mutableStateOf<WalkOutcome?>(null) }
     // The screen the wireless debugging guide was opened from, and goes back to.
     var linkReturn by remember { mutableStateOf<Screen>(Screen.Settings) }
     var linkChecks by remember { mutableStateOf<LinkChecks?>(null) }
@@ -338,10 +368,91 @@ fun LoadoutApp(
         screen = Screen.Backup
     }
 
+    /** Takes up a saved setup: its systems, and the emulator it used for each. Returns how many systems. */
+    fun useSetup(setup: SetupFile): Int {
+        val next = setup.systems.filter { catalog.byId(it) != null }.toSet()
+        selected = next
+        Prefs.saveSelection(context, next)
+        for ((id, name) in setup.emulators) {
+            val recipe = catalog.byId(id) ?: continue
+            if ((listOf(recipe.emulator) + recipe.alternates).none { it.name == name }) continue
+            choices[id] = name
+            Prefs.saveEmulatorChoice(context, id, name)
+        }
+        return next.size
+    }
+
+    /** This device's setup as it stands, to save for another device. */
+    fun currentSetup(): SetupFile {
+        val systems = catalog.systems.filter { it.id in (selected ?: emptySet()) }
+        return SetupFile(
+            device = device.displayName,
+            profile = device.profileId,
+            savedOn = java.time.LocalDate.now().toString(),
+            systems = systems.map { it.id },
+            emulators = systems.associate { it.id to chosenEmulator(it).name },
+        )
+    }
+
+    /** Moves the walkthrough to a step, counting the time the last one took and remembering the place. */
+    fun walkGo(step: WalkStep) {
+        val now = SystemClock.elapsedRealtime()
+        walkSpent = Walks.addTime(walkSpent, walkStep, now - walkEnteredAt)
+        walkEnteredAt = now
+        walkStep = step
+        if (step.ordinal > walkReached.ordinal) walkReached = step
+        walkMessage = null
+        // A finished walkthrough is not offered again as one to pick up.
+        Prefs.saveOption(context, WALK_PLACE, if (step == WalkStep.FINISH) "" else Walks.encode(step, walkBackup?.dir?.path))
+    }
+
+    /** Starts the walkthrough, or picks it up where it was left. */
+    fun startWalk() {
+        val saved = Walks.decode(Prefs.loadOption(context, WALK_PLACE))
+        val allowed = Storage.hasAccess() && InstallManager.canInstallApps(context)
+        val step = when {
+            !allowed -> WalkStep.PERMISSIONS
+            saved != null -> saved.first
+            else -> WalkStep.SETUP
+        }
+        walkStep = step
+        walkReached = step
+        walkBackup = null
+        walkRestore = RestoreView.Loading
+        walkPlan = null
+        walkOutcome = null
+        walkWorking = null
+        walkMessage = null
+        walkInstallStarted = false
+        walkSpent = emptyMap()
+        walkEnteredAt = SystemClock.elapsedRealtime()
+        // The backup it was working from is found again by its folder.
+        val folder = saved?.second
+        if (folder != null) {
+            scope.launch {
+                val found = withContext(Dispatchers.IO) { Backups.find(Storage.volumeRoots(context)).firstOrNull { it.dir.path == folder } }
+                walkBackup = found
+                walkReplace = found != null && found.manifest.profile != device.profileId
+            }
+        }
+        screen = Screen.Walk
+    }
+
+    fun leaveWalk() {
+        scope.launch(Dispatchers.IO) { DebugLink.finish(context) }
+        screen = if (walkStep == WalkStep.FINISH) Screen.Review else Screen.Detect
+    }
+
     BackHandler(enabled = screen != Screen.Detect) {
         val current = screen
         // A copy that is under way finishes before the screen is left.
         if (backupWorking != null) return@BackHandler
+        if (current == Screen.Walk) {
+            if (walkWorking != null) return@BackHandler
+            val before = walkStep.previous
+            if (before == null || walkStep == WalkStep.FINISH) leaveWalk() else walkGo(before)
+            return@BackHandler
+        }
         if (current == Screen.Settings || current == Screen.Bios || current == Screen.Backup) {
             leaveSettings()
             return@BackHandler
@@ -370,7 +481,7 @@ fun LoadoutApp(
     val chosen = selected ?: emptySet()
 
     fun sectionOf(shown: Screen): Section = when (shown) {
-        Screen.Detect -> Section.DEVICE
+        Screen.Detect, Screen.Walk -> Section.DEVICE
         Screen.Systems -> Section.SYSTEMS
         is Screen.Detail -> if (shown.fromReview) Section.SETUP else Section.SYSTEMS
         Screen.Review -> Section.SETUP
@@ -465,6 +576,16 @@ fun LoadoutApp(
         current = sectionOf(screen),
         onOpen = { open(it) },
         counts = mapOf(Section.UPDATES to (updateTally?.count ?: 0)),
+        walk = if (screen == Screen.Walk) {
+            WalkRail(
+                current = walkStep,
+                reached = walkReached,
+                onOpen = { if (walkWorking == null && it != walkStep) walkGo(it) },
+                onLeave = { if (walkWorking == null) leaveWalk() },
+            )
+        } else {
+            null
+        },
     ) {
         when (val current = screen) {
             Screen.Detect -> DetectScreen(
@@ -481,6 +602,10 @@ fun LoadoutApp(
                 },
                 onRescan = { rescanCount += 1 },
                 onContinue = { screen = Screen.Systems },
+                guided = if (Walks.decode(Prefs.loadOption(context, WALK_PLACE)) != null) "Resume setup" else "Guided setup",
+                // A device nobody has set up yet is led to the walkthrough first.
+                guidedFirst = Prefs.loadSelection(context) == null || Walks.decode(Prefs.loadOption(context, WALK_PLACE)) != null,
+                onGuided = { startWalk() },
             )
 
             Screen.Systems -> SystemsScreen(
@@ -1059,13 +1184,7 @@ fun LoadoutApp(
                         if (mine != null) "saved ${mine.savedOn} · A to save again" else "write it to the card for another device",
                     ) {
                         val root = volume?.root ?: Environment.getExternalStorageDirectory()
-                        val setup = SetupFile(
-                            device = device.displayName,
-                            profile = device.profileId,
-                            savedOn = java.time.LocalDate.now().toString(),
-                            systems = catalog.systems.filter { it.id in chosen }.map { it.id },
-                            emulators = catalog.systems.filter { it.id in chosen }.associate { it.id to chosenEmulator(it).name },
-                        )
+                        val setup = currentSetup()
                         scope.launch {
                             backupMessage = withContext(Dispatchers.IO) {
                                 try {
@@ -1083,16 +1202,8 @@ fun LoadoutApp(
                         "Use the ${setup.device} setup",
                         "${setup.systems.size} systems · saved ${setup.savedOn}",
                     ) {
-                        val next = setup.systems.filter { catalog.byId(it) != null }.toSet()
-                        selected = next
-                        Prefs.saveSelection(context, next)
-                        for ((id, name) in setup.emulators) {
-                            val recipe = catalog.byId(id) ?: continue
-                            if ((listOf(recipe.emulator) + recipe.alternates).none { it.name == name }) continue
-                            choices[id] = name
-                            Prefs.saveEmulatorChoice(context, id, name)
-                        }
-                        backupMessage = "Now using the ${setup.device} setup: ${next.size} systems. Go back to Your setup to install what's missing."
+                        val count = useSetup(setup)
+                        backupMessage = "Now using the ${setup.device} setup: $count systems. Go back to Your setup to install what's missing."
                     }
                 }
                 LaunchedEffect(backupReload, resumeCount) {
@@ -1124,9 +1235,12 @@ fun LoadoutApp(
                             } else {
                                 backupMessage = null
                                 backupWorking = "Copying ${items.size} files…"
+                                // The setup is saved beside the backup, so a new device can take up both together.
+                                val setup = currentSetup()
                                 scope.launch {
                                     val (dir, failed) = withContext(Dispatchers.IO) {
                                         val dir = Backups.freshDir(place.root, device.profileId, java.time.LocalDate.now().toString())
+                                        runCatching { SetupFiles.write(place.root, setup) }
                                         dir to BackupPlanner.run(
                                             items,
                                             dir,
@@ -1197,6 +1311,277 @@ fun LoadoutApp(
                     onSetUpLink = { openLinkGuide(current) },
                     onBack = { openBackup() },
                 )
+            }
+
+            Screen.Walk -> when (walkStep) {
+                WalkStep.PERMISSIONS -> {
+                    val installsOk = remember(resumeCount) { InstallManager.canInstallApps(context) }
+                    val noticesOk = remember(resumeCount) { NotificationManagerCompat.from(context).areNotificationsEnabled() }
+                    WalkPermissionsScreen(
+                        files = hasAccess,
+                        installs = installsOk,
+                        notifications = noticesOk,
+                        onFiles = {
+                            try {
+                                context.startActivity(Storage.accessIntent(context))
+                            } catch (_: ActivityNotFoundException) {
+                                context.startActivity(Storage.fallbackAccessIntent())
+                            }
+                        },
+                        onInstalls = {
+                            try {
+                                context.startActivity(InstallManager.permissionIntent(context))
+                            } catch (_: ActivityNotFoundException) {
+                                openSettingsPage(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES)
+                            }
+                        },
+                        onNotifications = {
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                notificationPrompt.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            } else {
+                                openNotificationSettings()
+                            }
+                        },
+                        onNext = { walkGo(WalkStep.SETUP) },
+                    )
+                }
+
+                WalkStep.SETUP -> {
+                    val picked = chosen.size
+                    LaunchedEffect(volume, resumeCount) {
+                        val found = withContext(Dispatchers.IO) {
+                            val roots = Storage.volumeRoots(context)
+                            val backups = Backups.find(roots)
+                            SetupFiles.find(roots).map { (_, setup) ->
+                                val backup = Walks.backupFor(setup, backups)
+                                val detail = listOf(
+                                    plural(setup.systems.size, "system", "systems"),
+                                    "saved ${setup.savedOn}",
+                                    if (backup != null) "with its backup from ${backup.manifest.savedOn}" else "no backup of it found",
+                                ).joinToString(" · ")
+                                WalkOption("Like your ${setup.device}", detail, setup, backup)
+                            }
+                        }
+                        walkOptions = found + WalkOption(
+                            "What's picked in Loadout now",
+                            "${plural(picked, "system", "systems")} · nothing is restored",
+                            null,
+                            null,
+                        )
+                    }
+                    val index = walkPicked.coerceIn(0, maxOf(0, walkOptions.size - 1))
+                    val option = walkOptions.getOrNull(index)
+                    WalkSetupScreen(
+                        options = walkOptions,
+                        picked = index,
+                        kinds = option?.backup?.let { Walks.kinds(it) }.orEmpty(),
+                        offKinds = walkOffKinds,
+                        onPick = { walkPicked = it },
+                        onToggleKind = { walkOffKinds = if (it in walkOffKinds) walkOffKinds - it else walkOffKinds + it },
+                        onNext = {
+                            option?.setup?.let { useSetup(it) }
+                            walkBackup = option?.backup
+                            // Another device's files are meant to win here; this device's own are kept unless asked.
+                            walkReplace = option?.backup?.manifest?.profile?.let { it != device.profileId } ?: false
+                            walkRestore = RestoreView.Loading
+                            walkInstallStarted = false
+                            walkGo(WalkStep.INSTALL)
+                        },
+                    )
+                }
+
+                WalkStep.INSTALL -> {
+                    val emulators = setupEmulators.distinctBy { AppMatcher.baseName(it.name) }
+                    val canInstall = remember(resumeCount) { InstallManager.canInstallApps(context) }
+                    LaunchedEffect(setupNames, canInstall) {
+                        if (canInstall && !walkInstallStarted && emulators.isNotEmpty()) {
+                            walkInstallStarted = true
+                            val absent = withContext(Dispatchers.IO) { emulators.filter { InstallManager.findInstalled(context, it) == null } }
+                            emulators.filter { it !in absent }.forEach { InstallManager.refresh(context, it) }
+                            // One after another, so Android shows a single prompt at a time.
+                            InstallManager.installAll(context, absent)
+                        } else if (!canInstall) {
+                            emulators.forEach { InstallManager.refresh(context, it) }
+                        }
+                    }
+                    LaunchedEffect(resumeCount) {
+                        // Coming back from Android's prompt: anything not in the middle of an install is looked at again.
+                        if (walkInstallStarted) emulators.forEach { InstallManager.refresh(context, it) }
+                    }
+                    val rows = emulators.map { emulator ->
+                        val name = AppMatcher.baseName(emulator.name)
+                        when (val state = InstallManager.states[emulator.name]) {
+                            is InstallState.Installed -> WalkInstallRow(name, "installed", WalkMark.DONE)
+                            is InstallState.Downloading -> WalkInstallRow(name, "downloading ${state.percent}%", WalkMark.ACTIVE)
+                            InstallState.WaitingForApproval -> WalkInstallRow(name, "waiting for your OK", WalkMark.ACTIVE)
+                            InstallState.Checking -> WalkInstallRow(name, "queued", WalkMark.IDLE)
+                            InstallState.NeedsPermission -> WalkInstallRow(name, "needs Android's permission", WalkMark.IDLE)
+                            is InstallState.Failed -> WalkInstallRow(name, "failed: ${state.message}", WalkMark.IDLE)
+                            else -> WalkInstallRow(
+                                name,
+                                if (emulator.source?.downloadable == true) "not installed" else "no installer, get it yourself",
+                                WalkMark.IDLE,
+                            )
+                        }
+                    }
+                    val waiting = emulators.filter { InstallManager.states[it.name] !is InstallState.Installed && it.source?.downloadable == true }
+                    WalkInstallScreen(
+                        rows = rows,
+                        busy = emulators.any {
+                            val state = InstallManager.states[it.name]
+                            state?.busy == true || state == InstallState.WaitingForApproval
+                        },
+                        needsPermission = !canInstall && waiting.isNotEmpty(),
+                        canRetry = waiting.isNotEmpty(),
+                        onAllow = {
+                            try {
+                                context.startActivity(InstallManager.permissionIntent(context))
+                            } catch (_: ActivityNotFoundException) {
+                                openSettingsPage(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES)
+                            }
+                        },
+                        onRetry = { InstallManager.installAll(context, waiting) },
+                        onNext = { walkGo(WalkStep.RESTORE) },
+                    )
+                }
+
+                WalkStep.RESTORE -> {
+                    val backup = walkBackup
+                    LaunchedEffect(walkReload, resumeCount, backup) {
+                        if (backup != null && walkWorking == null) {
+                            walkRestore = withContext(Dispatchers.IO) { BackupHookup.loadRestore(context, catalog, backup) }
+                        }
+                    }
+                    val ready = walkRestore as? RestoreView.Ready
+                    val rows = Walks.wanted(ready?.rows.orEmpty(), walkOffKinds)
+                    val toApply = rows.filter { it.status == RestoreStatus.READY }
+                    val count = RestorePlanner.count(toApply, walkReplace)
+                    WalkRestoreScreen(
+                        hasBackup = backup != null,
+                        from = backup?.let { "the ${it.manifest.device} backup of ${it.manifest.savedOn}" }.orEmpty(),
+                        loading = backup != null && ready == null,
+                        rows = rows,
+                        toOpen = Walks.toOpen(rows),
+                        count = count,
+                        differing = toApply.sumOf { it.differing.size },
+                        replace = walkReplace,
+                        working = walkWorking,
+                        message = walkMessage,
+                        onOpen = { name ->
+                            scope.launch {
+                                val intent = withContext(Dispatchers.IO) {
+                                    val all = catalog.systems.flatMap { listOf(it.emulator) + it.alternates }
+                                    all.filter { AppMatcher.baseName(it.name) == name }
+                                        .firstNotNullOfOrNull { InstallManager.findInstalled(context, it) }
+                                        ?.let { context.packageManager.getLaunchIntentForPackage(it.packageId) }
+                                }
+                                try {
+                                    if (intent != null) context.startActivity(intent)
+                                    walkMessage = if (intent != null) null else "Loadout couldn't open $name. Open it yourself, close it, then come back."
+                                } catch (_: ActivityNotFoundException) {
+                                    walkMessage = "Loadout couldn't open $name. Open it yourself, close it, then come back."
+                                }
+                            }
+                        },
+                        onReplace = { walkReplace = !walkReplace },
+                        onRestore = {
+                            val replace = walkReplace
+                            walkWorking = "Copying $count files…"
+                            walkMessage = null
+                            scope.launch {
+                                val failed = withContext(Dispatchers.IO) {
+                                    RestorePlanner.apply(toApply, replace) { done ->
+                                        if (done % 10 == 0) scope.launch { walkWorking = "Copying $done of $count files…" }
+                                    }
+                                }
+                                val done = count - failed.size
+                                walkMessage = if (failed.isEmpty()) {
+                                    "Done. ${plural(done, "file", "files")} restored."
+                                } else {
+                                    "$done restored, ${failed.size} could not be written. Close the emulators and try again."
+                                }
+                                walkWorking = null
+                                walkReload += 1
+                            }
+                        },
+                        onNext = { walkGo(WalkStep.APPLY) },
+                    )
+                }
+
+                WalkStep.APPLY -> {
+                    val picks = catalog.systems.filter { it.id in chosen }.map { it to chosenEmulator(it) }
+                    LaunchedEffect(walkReload, resumeCount) {
+                        if (walkWorking == null) {
+                            walkPlan = withContext(Dispatchers.IO) { WalkHookup.load(context, catalog, device, picks, volume) }
+                        }
+                    }
+                    val plan = walkPlan
+                    WalkApplyScreen(
+                        plan = plan,
+                        off = walkOff,
+                        count = plan?.count(walkOff) ?: 0,
+                        working = walkWorking,
+                        message = walkMessage,
+                        onToggle = { walkOff = if (it in walkOff) walkOff - it else walkOff + it },
+                        onApply = {
+                            if (plan != null) {
+                                val off = walkOff
+                                walkWorking = "Applying…"
+                                walkMessage = null
+                                scope.launch {
+                                    val result = withContext(Dispatchers.IO) { WalkHookup.apply(context, plan, off) }
+                                    walkMessage = if (result.failed == 0) {
+                                        "Done. ${plural(result.written, "change", "changes")} written."
+                                    } else {
+                                        "${result.written} written, ${result.failed} could not be. The rows below show what is still open."
+                                    }
+                                    walkWorking = null
+                                    walkReload += 1
+                                }
+                            }
+                        },
+                        onNext = { walkGo(WalkStep.FINISH) },
+                    )
+                }
+
+                WalkStep.FINISH -> {
+                    val picks = catalog.systems.filter { it.id in chosen }.map { it to chosenEmulator(it) }
+                    LaunchedEffect(Unit) {
+                        walkOutcome = withContext(Dispatchers.IO) {
+                            val emulators = setupEmulators.distinctBy { AppMatcher.baseName(it.name) }
+                            val (have, lack) = emulators.partition { InstallManager.findInstalled(context, it) != null }
+                            val restore = walkBackup?.let { (BackupHookup.loadRestore(context, catalog, it) as? RestoreView.Ready)?.rows }
+                                ?.let { Walks.wanted(it, walkOffKinds) }
+                            val plan = WalkHookup.load(context, catalog, device, picks, volume)
+                            DebugLink.finish(context)
+                            WalkHookup.outcome(
+                                installed = have.map { AppMatcher.baseName(it.name) },
+                                missing = lack.map { AppMatcher.baseName(it.name) },
+                                restore = restore,
+                                plan = plan,
+                            )
+                        }
+                    }
+                    // Where the time went, from the moment each step was opened to the moment it was left.
+                    val times = listOf(WalkStep.INSTALL, WalkStep.RESTORE, WalkStep.APPLY)
+                        .joinToString(" · ") { "${it.title} ${Walks.timeText(walkSpent[it] ?: 0L)}" } +
+                        " · Whole walkthrough ${Walks.timeText(walkSpent.values.sum())}"
+                    val esde = remember { EsdeHookup.launchIntent(context) }
+                    WalkDoneScreen(
+                        device = device.displayName,
+                        outcome = walkOutcome,
+                        times = times,
+                        hasEsde = esde != null,
+                        onOpenEsde = {
+                            try {
+                                if (esde != null) context.startActivity(esde)
+                            } catch (_: ActivityNotFoundException) {
+                                // ES-DE was removed since the screen opened.
+                            }
+                        },
+                        onLeave = { leaveWalk() },
+                    )
+                }
             }
 
             Screen.Link -> {

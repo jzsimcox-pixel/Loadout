@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.loadout.R
+import app.loadout.storage.WalkStep
 
 /** The parts of the app the sidebar opens. */
 enum class Section(val title: String) {
@@ -207,6 +208,48 @@ private fun NavItem(section: Section, selected: Boolean, count: Int, onClick: ()
 }
 
 /**
+ * The walkthrough's place in the sidebar. reached: the furthest step got to, which with the
+ * ones before it can be gone back to. onLeave returns to the app's own sections.
+ */
+class WalkRail(val current: WalkStep, val reached: WalkStep, val onOpen: (WalkStep) -> Unit, val onLeave: () -> Unit)
+
+@Composable
+private fun StepItem(step: WalkStep, current: Boolean, done: Boolean, onClick: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(10.dp)
+    val ink = if (current) Palette.OnAccent else if (done) Palette.Soft else Palette.Muted
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(36.dp)
+            .onFocusChanged { focused = it.isFocused }
+            .clip(shape)
+            .background(if (current) Palette.Accent else Color.Transparent)
+            .border(2.dp, if (focused) Palette.Text else Color.Transparent, shape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(22.dp)
+                .clip(RoundedCornerShape(11.dp))
+                .background(if (current) Palette.OnAccent else if (done) Palette.SurfaceOn else Color.Transparent)
+                .border(1.dp, if (current || done) Color.Transparent else Palette.BorderStrong, RoundedCornerShape(11.dp)),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (done) {
+                CheckMark(color = Palette.Accent, size = 13.dp)
+            } else {
+                Label(step.number.toString(), size = 12.sp, color = if (current) Palette.Accent else Palette.Muted, weight = FontWeight.Bold, maxLines = 1)
+            }
+        }
+        Label(step.title, size = 14.sp, color = ink, weight = if (current) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1)
+    }
+}
+
+/**
  * The frame every screen sits in: a sidebar listing the app's sections, with the current
  * one marked, and the screen itself beside it. counts: a number to show beside a section.
  */
@@ -216,6 +259,7 @@ fun Shell(
     current: Section,
     onOpen: (Section) -> Unit,
     counts: Map<Section, Int> = emptyMap(),
+    walk: WalkRail? = null,
     content: @Composable () -> Unit,
 ) {
     Row(
@@ -243,8 +287,26 @@ fun Shell(
                     Label(device, size = 11.sp, color = Palette.Muted, maxLines = 1)
                 }
             }
-            for (section in Section.entries) {
-                NavItem(section, selected = section == current, count = counts[section] ?: 0, onClick = { onOpen(section) })
+            if (walk == null) {
+                for (section in Section.entries) {
+                    NavItem(section, selected = section == current, count = counts[section] ?: 0, onClick = { onOpen(section) })
+                }
+            } else {
+                // During the walkthrough the sections give way to its steps, in order.
+                for (step in WalkStep.entries) {
+                    StepItem(
+                        step = step,
+                        current = step == walk.current,
+                        done = step.ordinal < walk.reached.ordinal && step != walk.current,
+                        onClick = { if (step.ordinal <= walk.reached.ordinal) walk.onOpen(step) },
+                    )
+                }
+                Spacer(Modifier.height(10.dp))
+                ActionButton(
+                    text = if (walk.current == WalkStep.FINISH) "All of Loadout" else "Leave walkthrough",
+                    onClick = walk.onLeave,
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
         }
         Box(

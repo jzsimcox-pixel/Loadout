@@ -1653,7 +1653,8 @@ fun LoadoutApp(
                     }
                     val waiting = emulators.filter { InstallManager.states[it.name] !is InstallState.Installed && it.source?.downloadable == true }
                     WalkInstallScreen(
-                        quiet = linkState == LinkState.CONNECTED,
+                        // Paired is enough to say so: the connection is opened when the first download is ready.
+                        quiet = linkState != LinkState.NONE,
                         rows = rows,
                         busy = emulators.any {
                             val state = InstallManager.states[it.name]

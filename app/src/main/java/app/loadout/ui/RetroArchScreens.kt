@@ -124,6 +124,16 @@ fun PickerScreen(
                         .onFocusChanged { if (it.isFocused) resting = null },
                     mark = if (row.changed) RowMark.ON else RowMark.NONE,
                 )
+                // The note sits above the choices, so it is read before one is picked and never scrolled off.
+                if (row.note.isNotEmpty() && (open == row.key || index == 0)) {
+                    Label(
+                        row.note,
+                        size = 12.sp,
+                        color = Palette.Muted,
+                        maxLines = 3,
+                        modifier = Modifier.padding(start = 42.dp, end = 10.dp, bottom = 6.dp),
+                    )
+                }
                 if (open == row.key) {
                     FlowRow(
                         modifier = Modifier
@@ -141,15 +151,6 @@ fun PickerScreen(
                             )
                         }
                     }
-                }
-                if (row.note.isNotEmpty() && (open == row.key || index == 0)) {
-                    Label(
-                        row.note,
-                        size = 12.sp,
-                        color = Palette.Muted,
-                        maxLines = 2,
-                        modifier = Modifier.padding(start = 42.dp, end = 10.dp, bottom = 4.dp),
-                    )
                 }
             }
         }

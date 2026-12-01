@@ -1152,7 +1152,8 @@ private fun updateText(row: UpdateRow, state: InstallState?, notice: String?): S
         else -> when (row.status) {
             UpdateStatus.CURRENT -> "$version · up to date"
             UpdateStatus.AVAILABLE -> "$version · update available"
-            UpdateStatus.UNCHECKED -> "$version · not checked yet · A to check"
+            // The newest release's name is shown beside what is installed, so the two can be compared by eye.
+            UpdateStatus.UNCHECKED -> if (row.latest != null) "$version · newest release is ${row.latest} · A to check" else "$version · not checked yet · A to check"
             UpdateStatus.ELSEWHERE -> "$version · updated by ${row.managedBy}"
             UpdateStatus.NO_SOURCE -> "$version · no installer yet"
             UpdateStatus.FAILED -> "$version · couldn't check: ${row.detail ?: "no answer"}"

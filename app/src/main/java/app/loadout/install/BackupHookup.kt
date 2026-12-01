@@ -21,6 +21,8 @@ import app.loadout.storage.FoundBackup
 import app.loadout.storage.FoundBios
 import app.loadout.storage.Placeholders
 import app.loadout.storage.RestorePlanner
+import app.loadout.storage.BackupArchive
+import app.loadout.storage.ZippedBackup
 import app.loadout.storage.RestoreRow
 import app.loadout.storage.RestoreTarget
 import app.loadout.storage.SourceRoot
@@ -49,6 +51,8 @@ sealed interface BackupView {
         val places: List<BackupPlace>,
         val backups: List<FoundBackup>,
         val linked: Boolean,
+        /** Backups packed into a zip file, found where such a file is usually put. */
+        val zips: List<ZippedBackup> = emptyList(),
     ) : BackupView
 }
 
@@ -216,8 +220,17 @@ object BackupHookup {
         } catch (_: Exception) {
             emptyList()
         }
-        return BackupView.Ready(BackupPlanner.plan(found, map), bios, places(context), Backups.find(volumes), linked)
+        return BackupView.Ready(BackupPlanner.plan(found, map), bios, places(context), Backups.find(volumes), linked, zips(context))
     }
+
+    /** Zipped backups in each volume's Download folder, its Loadout folders and its top folder. */
+    fun zips(context: Context): List<ZippedBackup> =
+        BackupArchive.find(
+            Storage.volumeRoots(context).flatMap { listOf(File(it, "Download"), File(it, "Loadout"), File(it, Backups.FOLDER), it) },
+        )
+
+    /** The places a backup can be kept: the card and this handheld. */
+    fun backupPlaces(context: Context): List<BackupPlace> = places(context)
 
     /** The card first when there is one, since a backup is usually made to move it. */
     private fun places(context: Context): List<BackupPlace> {

@@ -43,6 +43,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.loadout.install.BackupHookup
 import app.loadout.install.BackupView
+import app.loadout.storage.ZippedBackup
+import app.loadout.install.BackupPlace
 import app.loadout.install.RestoreView
 import app.loadout.storage.BackupKind
 import app.loadout.storage.BackupPlanner
@@ -70,6 +72,16 @@ private fun names(list: List<String>, limit: Int = 8): String =
     if (list.size > limit) list.take(limit - 1).joinToString(", ") + " and ${list.size - limit + 1} more" else list.joinToString(", ")
 
 // ---------------------------------------------------------------- Back up
+
+/** What can be done with a finished backup, or with one packed into a zip file. */
+class BackupActions(
+    val onCopy: (FoundBackup, BackupPlace) -> Unit,
+    val onExport: (FoundBackup) -> Unit,
+    val onDelete: (FoundBackup) -> Unit,
+    val onUnpack: (ZippedBackup, BackupPlace) -> Unit,
+    val onSend: (ZippedBackup) -> Unit,
+    val onDeleteZip: (ZippedBackup) -> Unit,
+)
 
 /** One kind of file as a card with a tick box. onMore opens or closes its list of parts. */
 @OptIn(ExperimentalFoundationApi::class)
@@ -172,6 +184,7 @@ fun BackupScreen(
     onBack: () -> Unit,
     saveRows: List<Triple<String, String, () -> Unit>> = emptyList(),
     useRows: List<Triple<String, String, () -> Unit>> = emptyList(),
+    actions: BackupActions? = null,
 ) {
     val ready = view as? BackupView.Ready
     val target = ready?.places?.getOrNull(place)
@@ -187,9 +200,13 @@ fun BackupScreen(
     var tab by remember { mutableStateOf(0) }
     // The kinds whose list of emulators is open.
     var opened by remember { mutableStateOf(emptySet<String>()) }
+    // On the Restore tab: the backup whose actions are showing, and the one asked to be deleted.
+    var managing by remember { mutableStateOf<String?>(null) }
+    var confirming by remember { mutableStateOf<String?>(null) }
     val firstFocus = remember { FocusRequester() }
     LaunchedEffect(view, tab) { requestFocusSafely(firstFocus) }
-    val nothingToFocus = ready == null || (tab == 0 && groups.isEmpty()) || (tab == 1 && ready.backups.isEmpty() && useRows.isEmpty())
+    val nothingToFocus = ready == null || (tab == 0 && groups.isEmpty()) ||
+        (tab == 1 && ready.backups.isEmpty() && ready.zips.isEmpty() && useRows.isEmpty())
 
     Column(
         modifier = Modifier
@@ -216,7 +233,7 @@ fun BackupScreen(
                         if (tab == 0) {
                             "Close the emulators first. Originals are never changed, and games are not included."
                         } else {
-                            "Backups found on this handheld and its card. Open one to see what it would put back."
+                            "Backups found on this handheld and its card. Press A on one to restore, copy, send or delete it."
                         }
             },
             size = 13.sp,
@@ -303,7 +320,7 @@ fun BackupScreen(
                 SetupRows(saveRows, working == null, null)
             }
             if (tab == 1 && ready != null) {
-                if (ready.backups.isEmpty()) {
+                if (ready.backups.isEmpty() && ready.zips.isEmpty()) {
                     Label("No backups found on this handheld or its card.", size = 14.sp, color = Palette.Muted, modifier = Modifier.padding(12.dp))
                     SetupRows(useRows, working == null, firstFocus)
                 } else {
@@ -314,14 +331,107 @@ fun BackupScreen(
                             .background(Palette.Surface)
                             .padding(horizontal = 8.dp, vertical = 4.dp),
                     ) {
+                        fun where(path: String): BackupPlace? = ready.places.firstOrNull { path.startsWith(it.root.path + "/") }
+                        fun whereText(place: BackupPlace?): String = if (place?.removable == true) "on the card" else "on this handheld"
+                        fun toText(place: BackupPlace): String = if (place.removable) "the card" else "this handheld"
                         ready.backups.forEachIndexed { index, backup ->
+                            val key = backup.dir.path
+                            val here = where(key)
                             SetupRow(
                                 name = "${backup.manifest.device} · ${backup.manifest.savedOn}",
-                                value = "${plural(backup.manifest.entries.sumOf { it.files }, "file", "files")} · A to open",
-                                onClick = { if (working == null) onRestore(backup) },
+                                value = listOf(
+                                    sizeText(backup.manifest.entries.sumOf { it.bytes }),
+                                    plural(backup.manifest.entries.sumOf { it.files }, "file", "files"),
+                                    whereText(here),
+                                ).joinToString(" · "),
+                                onClick = {
+                                    if (working == null) {
+                                        if (actions == null) onRestore(backup) else managing = if (managing == key) null else key
+                                        confirming = null
+                                    }
+                                },
                                 modifier = if (index == 0) Modifier.focusRequester(firstFocus) else Modifier,
                             )
+                            if (actions != null && managing == key) {
+                                FlowRow(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(start = 12.dp, end = 8.dp, bottom = 6.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Chip(text = "See and restore", on = false, onClick = { if (working == null) onRestore(backup) })
+                                    for (other in ready.places.filter { it.root.path != here?.root?.path }) {
+                                        Chip(text = "Copy to ${toText(other)}", on = false, onClick = { if (working == null) actions.onCopy(backup, other) })
+                                    }
+                                    Chip(text = "Export and send", on = false, onClick = { if (working == null) actions.onExport(backup) })
+                                    // Deleting takes two presses, and says so.
+                                    Chip(
+                                        text = if (confirming == key) "Press again to delete" else "Delete",
+                                        on = confirming == key,
+                                        onClick = {
+                                            if (working == null) {
+                                                if (confirming == key) {
+                                                    confirming = null
+                                                    managing = null
+                                                    actions.onDelete(backup)
+                                                } else {
+                                                    confirming = key
+                                                }
+                                            }
+                                        },
+                                    )
+                                }
+                            }
                             Detail(backup.dir.path, maxLines = 1)
+                        }
+                        ready.zips.forEachIndexed { index, zip ->
+                            val key = zip.file.path
+                            SetupRow(
+                                name = "Zip file · ${zip.manifest.device} · ${zip.manifest.savedOn}",
+                                value = listOf(
+                                    "${sizeText(zip.bytes)} unpacked",
+                                    plural(zip.files, "file", "files"),
+                                    whereText(where(key)),
+                                ).joinToString(" · "),
+                                onClick = {
+                                    if (working == null && actions != null) {
+                                        managing = if (managing == key) null else key
+                                        confirming = null
+                                    }
+                                },
+                                modifier = if (index == 0 && ready.backups.isEmpty()) Modifier.focusRequester(firstFocus) else Modifier,
+                            )
+                            if (actions != null && managing == key) {
+                                FlowRow(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(start = 12.dp, end = 8.dp, bottom = 6.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    for (place in ready.places) {
+                                        Chip(text = "Unpack to ${toText(place)}", on = false, onClick = { if (working == null) actions.onUnpack(zip, place) })
+                                    }
+                                    Chip(text = "Send", on = false, onClick = { if (working == null) actions.onSend(zip) })
+                                    Chip(
+                                        text = if (confirming == key) "Press again to delete" else "Delete",
+                                        on = confirming == key,
+                                        onClick = {
+                                            if (working == null) {
+                                                if (confirming == key) {
+                                                    confirming = null
+                                                    managing = null
+                                                    actions.onDeleteZip(zip)
+                                                } else {
+                                                    confirming = key
+                                                }
+                                            }
+                                        },
+                                    )
+                                }
+                            }
+                            Detail(zip.file.path, maxLines = 1)
                         }
                     }
                     SetupRows(useRows, working == null, null)
@@ -333,7 +443,7 @@ fun BackupScreen(
                 KeyHint("A", "Tick")
                 KeyHint("X", "Emulators")
             } else {
-                KeyHint("A", "Open")
+                KeyHint("A", "Open or close")
             }
             KeyHint("B", "Back")
             Spacer(Modifier.weight(1f))

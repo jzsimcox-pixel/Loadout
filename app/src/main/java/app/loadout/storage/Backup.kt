@@ -246,9 +246,11 @@ object Backups {
     }
 
     /** A folder name not yet in use, so an earlier backup is never written over. */
-    fun freshDir(volume: File, profile: String, date: String): File {
-        val home = File(volume, FOLDER)
-        val name = safeName("$profile $date")
+    fun freshDir(volume: File, profile: String, date: String): File = freeDir(File(volume, FOLDER), "$profile $date")
+
+    /** name inside home, or that name with a number after it when it is taken. */
+    fun freeDir(home: File, wanted: String): File {
+        val name = safeName(wanted)
         var dir = File(home, name)
         var count = 2
         while (dir.exists()) {
@@ -257,6 +259,8 @@ object Backups {
         }
         return dir
     }
+
+    fun parse(text: String): BackupManifest = json.decodeFromString(BackupManifest.serializer(), text)
 
     fun write(dir: File, manifest: BackupManifest) {
         dir.mkdirs()

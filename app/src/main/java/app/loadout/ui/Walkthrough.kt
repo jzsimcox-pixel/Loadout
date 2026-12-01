@@ -157,6 +157,9 @@ fun WalkSetupScreen(
     onPick: (Int) -> Unit,
     onToggleKind: (String) -> Unit,
     onNext: () -> Unit,
+    zips: List<Pair<String, String>> = emptyList(),
+    message: String? = null,
+    onUnpack: (Int) -> Unit = {},
 ) {
     WalkFrame(
         step = WalkStep.SETUP,
@@ -166,8 +169,12 @@ fun WalkSetupScreen(
         } else {
             "No saved setup was found on the card or this device. On your old device, run Back up first, then put its card in here."
         },
-        message = null,
+        message = message,
         body = {
+            // A backup that arrived as one file has to be unpacked before it can be used.
+            zips.forEachIndexed { index, (name, detail) ->
+                SetupRow(name = "Zip file · $name", value = detail, onClick = { onUnpack(index) }, mark = RowMark.NONE)
+            }
             options.forEachIndexed { index, option ->
                 SetupRow(
                     name = option.title,

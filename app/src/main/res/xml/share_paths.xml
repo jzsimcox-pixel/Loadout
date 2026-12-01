@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Where a file Loadout shares may be: this handheld's storage and its card. Nothing is
+     readable by another app until Loadout hands it that one file. -->
+<paths>
+    <external-path name="handheld" path="." />
+    <root-path name="storage" path="storage/" />
+</paths>

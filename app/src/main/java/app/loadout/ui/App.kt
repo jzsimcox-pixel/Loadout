@@ -9,6 +9,11 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
+import app.loadout.install.BackupPlace
+import app.loadout.storage.ZippedBackup
+import app.loadout.storage.BackupArchive
+import androidx.core.content.FileProvider
+import android.content.ClipData
 import app.loadout.storage.RestoreStatus
 import app.loadout.storage.Walks
 import app.loadout.storage.WalkStep
@@ -199,6 +204,7 @@ fun LoadoutApp(
     var walkStep by remember { mutableStateOf(WalkStep.PERMISSIONS) }
     var walkReached by remember { mutableStateOf(WalkStep.PERMISSIONS) }
     var walkOptions by remember { mutableStateOf<List<WalkOption>>(emptyList()) }
+    var walkZips by remember { mutableStateOf<List<ZippedBackup>>(emptyList()) }
     var walkPicked by remember { mutableIntStateOf(0) }
     var walkBackup by remember { mutableStateOf<FoundBackup?>(null) }
     var walkOffKinds by remember { mutableStateOf(setOf(BackupKind.OTHER.id)) }
@@ -437,6 +443,109 @@ fun LoadoutApp(
         }
         screen = Screen.Walk
     }
+
+    /** Offers a zip file to the apps that can send or store one, the way other apps share a file. */
+    fun sendFile(file: File): Boolean = try {
+        val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
+        val send = Intent(Intent.ACTION_SEND)
+            .setType("application/zip")
+            .putExtra(Intent.EXTRA_STREAM, uri)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        // The chooser passes the permission on to the app that is picked.
+        send.clipData = ClipData.newRawUri(file.name, uri)
+        context.startActivity(Intent.createChooser(send, "Send ${file.name}").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+        true
+    } catch (_: Exception) {
+        false
+    }
+
+    /** Runs one piece of work on a backup with the screen showing it, then looks at the backups again. */
+    fun manageBackup(starting: String, work: suspend () -> String) {
+        if (backupWorking != null) return
+        backupWorking = starting
+        backupMessage = null
+        scope.launch {
+            backupMessage = try {
+                work()
+            } catch (error: Exception) {
+                "That didn't work: ${Backups.why(error)}."
+            }
+            backupWorking = null
+            backupReload += 1
+        }
+    }
+
+    fun placeText(place: BackupPlace): String = if (place.removable) "the card" else "this handheld"
+
+    val backupActions = BackupActions(
+        onCopy = { backup, place ->
+            val bytes = backup.manifest.entries.sumOf { it.bytes }
+            if (bytes + 50_000_000L > place.free) {
+                backupMessage = "There isn't room on ${placeText(place)} for this backup. It needs ${sizeText(bytes)}."
+            } else {
+                manageBackup("Copying to ${placeText(place)}…") {
+                    val result = withContext(Dispatchers.IO) {
+                        BackupArchive.copy(backup, place.root) { done -> if (done % 10 == 0) scope.launch { backupWorking = "Copied $done files…" } }
+                    }
+                    if (result.failed.isEmpty()) {
+                        "Copied to ${result.dir.path}. The first one is still where it was."
+                    } else {
+                        "Copied to ${result.dir.path}, but ${result.failed.size} left out: ${Backups.names(result.failed)}."
+                    }
+                }
+            }
+        },
+        onExport = { backup ->
+            val downloads = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+            val bytes = backup.manifest.entries.sumOf { it.bytes }
+            if (bytes + 50_000_000L > Environment.getExternalStorageDirectory().usableSpace) {
+                backupMessage = "There isn't room on this handheld to pack this backup. It needs up to ${sizeText(bytes)}."
+            } else {
+                manageBackup("Packing the backup into one file…") {
+                    val file = withContext(Dispatchers.IO) {
+                        val setup = SetupFiles.find(Storage.volumeRoots(context)).firstOrNull { it.second.profile == backup.manifest.profile }?.first
+                        BackupArchive.export(backup, setup, File(downloads, BackupArchive.fileName(backup))) { done ->
+                            if (done % 10 == 0) scope.launch { backupWorking = "Packed $done files…" }
+                        }
+                    }
+                    val sent = sendFile(file)
+                    "Saved as Download/${file.name} (${sizeText(file.length())})." +
+                        if (sent) " Pick where to send it. Put the file on another device and Loadout will find it." else " Android has no app here to send it with."
+                }
+            }
+        },
+        onDelete = { backup ->
+            manageBackup("Deleting…") {
+                val name = backup.dir.name
+                if (withContext(Dispatchers.IO) { BackupArchive.delete(backup) }) "Deleted the backup \"$name\"." else "Loadout couldn't delete \"$name\"."
+            }
+        },
+        onUnpack = { zip, place ->
+            if (zip.bytes + 50_000_000L > place.free) {
+                backupMessage = "There isn't room on ${placeText(place)} to unpack this. It needs ${sizeText(zip.bytes)}."
+            } else {
+                manageBackup("Unpacking to ${placeText(place)}…") {
+                    val result = withContext(Dispatchers.IO) {
+                        BackupArchive.unpack(zip, place.root) { done -> if (done % 10 == 0) scope.launch { backupWorking = "Unpacked $done files…" } }
+                    }
+                    if (result.failed.isEmpty()) {
+                        "Unpacked to ${result.dir.path}. It is in the list now, ready to restore."
+                    } else {
+                        "Unpacked to ${result.dir.path}, but ${result.failed.size} left out: ${Backups.names(result.failed)}."
+                    }
+                }
+            }
+        },
+        onSend = { zip ->
+            if (!sendFile(zip.file)) backupMessage = "Android has no app here to send it with."
+        },
+        onDeleteZip = { zip ->
+            manageBackup("Deleting…") {
+                val name = zip.file.name
+                if (withContext(Dispatchers.IO) { BackupArchive.delete(zip) }) "Deleted $name." else "Loadout couldn't delete $name."
+            }
+        },
+    )
 
     fun leaveWalk() {
         scope.launch(Dispatchers.IO) { DebugLink.finish(context) }
@@ -1278,6 +1387,7 @@ fun LoadoutApp(
                     saveRows = saveRows,
                     useRows = useRows,
                     onBack = { leaveSettings() },
+                    actions = backupActions,
                 )
             }
 
@@ -1353,7 +1463,12 @@ fun LoadoutApp(
 
                 WalkStep.SETUP -> {
                     val picked = chosen.size
-                    LaunchedEffect(volume, resumeCount) {
+                    LaunchedEffect(volume, resumeCount, walkReload) {
+                        // A zip file whose backup is already unpacked here is not offered again.
+                        walkZips = withContext(Dispatchers.IO) {
+                            val have = Backups.find(Storage.volumeRoots(context)).map { it.dir.name.substringBefore(" (") }
+                            BackupHookup.zips(context).filter { it.folder !in have }
+                        }
                         val found = withContext(Dispatchers.IO) {
                             val roots = Storage.volumeRoots(context)
                             val backups = Backups.find(roots)
@@ -1382,6 +1497,32 @@ fun LoadoutApp(
                         kinds = option?.backup?.let { Walks.kinds(it) }.orEmpty(),
                         offKinds = walkOffKinds,
                         onPick = { walkPicked = it },
+                        zips = walkZips.map { "${it.manifest.device} · ${it.manifest.savedOn}" to "${sizeText(it.bytes)} in ${it.file.name} · A to unpack it" },
+                        message = walkWorking ?: walkMessage,
+                        onUnpack = { index ->
+                            val zip = walkZips.getOrNull(index)
+                            if (zip != null && walkWorking == null) {
+                                scope.launch {
+                                    // Beside the file itself when there is room, otherwise wherever there is.
+                                    val places = withContext(Dispatchers.IO) { BackupHookup.backupPlaces(context) }
+                                    val place = places.sortedByDescending { zip.file.path.startsWith(it.root.path + "/") }
+                                        .firstOrNull { zip.bytes + 50_000_000L <= it.free }
+                                    if (place == null) {
+                                        walkMessage = "There isn't room to unpack it. It needs ${sizeText(zip.bytes)}."
+                                    } else {
+                                        walkWorking = "Unpacking to ${placeText(place)}…"
+                                        walkMessage = try {
+                                            val result = withContext(Dispatchers.IO) { BackupArchive.unpack(zip, place.root) }
+                                            if (result.failed.isEmpty()) "Unpacked. Its setup is in the list now." else "Unpacked, but ${result.failed.size} left out: ${Backups.names(result.failed)}."
+                                        } catch (error: Exception) {
+                                            "That didn't work: ${Backups.why(error)}."
+                                        }
+                                        walkWorking = null
+                                        walkReload += 1
+                                    }
+                                }
+                            }
+                        },
                         onToggleKind = { walkOffKinds = if (it in walkOffKinds) walkOffKinds - it else walkOffKinds + it },
                         onNext = {
                             option?.setup?.let { useSetup(it) }

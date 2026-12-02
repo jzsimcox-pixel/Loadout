@@ -228,6 +228,23 @@
       ],
       "note": "Eden's saves belong to its user profile, which is copied with them."
     },
+    "Eden Nightly": {
+      "roots": [
+        {
+          "path": "{{INTERNAL}}/Android/data/{{PKG}}/files",
+          "rules": {
+            "saves": [
+              "^nand/user/save/",
+              "^nand/system/save/8000000000000010/"
+            ],
+            "settings": [
+              "^config/"
+            ]
+          }
+        }
+      ],
+      "note": "Eden Nightly keeps its own saves, apart from Eden's. Its user profile is copied with them."
+    },
     "Azahar": {
       "roots": [
         {

@@ -214,6 +214,11 @@ manifest = {
             "files": [{"template": "eden/config.ini.patch", "root": "{{INTERNAL}}/Android/data/{{PKG}}/files",
                        "path": "config/config.ini", "mode": "merge-ini"}],
         },
+        # The nightly build is its own app with its own folder, and reads the same file.
+        "Eden Nightly": {
+            "files": [{"template": "eden/config.ini.patch", "root": "{{INTERNAL}}/Android/data/{{PKG}}/files",
+                       "path": "config/config.ini", "mode": "merge-ini"}],
+        },
         "ARMSX2": {
             "files": [
                 {"template": "armsx2/armsx2-settings.json", "root": "{{INTERNAL}}/Armsx2",

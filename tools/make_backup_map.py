@@ -4,6 +4,8 @@ ps2 = {"states": ["^sstates/"], "saves": ["^memcards/"],
        "settings": ["^[^/]+\\.(ini|json)$", "^inis/", "^gamesettings/", "^inputprofiles/"]}
 ps3 = {"saves": ["(^|/)dev_hdd0/home/[^/]+/(savedata|trophy)/"],
        "settings": ["(^|/)config\\.yml$", "(^|/)custom_configs/", "(^|/)input_configs/", "^[^/]+\\.(ini|json|yml|toml)$"]}
+# Eden and its nightly build are separate apps that keep their files the same way.
+eden = {"saves": ["^nand/user/save/", "^nand/system/save/8000000000000010/"], "settings": ["^config/"]}
 m = {
  "version": 1,
  "skip": ["cache", "caches", "shader_cache", "shadercache", "shaders_cache", "shader", "shaders",
@@ -35,9 +37,10 @@ m = {
      "note": "PPSSPP keeps its PSP folder wherever you pointed it; Loadout looks near the top of the card and the handheld."},
   "ARMSX2": {"roots": [{"path": "{{INTERNAL}}/Armsx2", "rules": ps2}, {"path": APP, "rules": ps2}]},
   "NetherSX2": {"roots": [{"path": APP, "rules": ps2}]},
-  "Eden": {"roots": [{"path": APP, "rules": {
-     "saves": ["^nand/user/save/", "^nand/system/save/8000000000000010/"], "settings": ["^config/"]}}],
+  "Eden": {"roots": [{"path": APP, "rules": eden}],
      "note": "Eden's saves belong to its user profile, which is copied with them."},
+  "Eden Nightly": {"roots": [{"path": APP, "rules": eden}],
+     "note": "Eden Nightly keeps its own saves, apart from Eden's. Its user profile is copied with them."},
   "Azahar": {"roots": [
      {"find": "sdmc/Nintendo 3DS", "rules": {
         "states": ["^states/"],

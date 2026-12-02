@@ -858,6 +858,13 @@
                 "match": "^(?!.*(legacy|spoof|optimized|x86|chromeos)).*\\.apk$"
               }
             ]
+          },
+          "esde": {
+            "label": "Eden Nightly (Standalone)",
+            "find": "EDEN-NIGHTLY",
+            "command": "%EMULATOR_EDEN-NIGHTLY% %ACTION%=android.nfc.action.TECH_DISCOVERED %DATA%=%ROMPROVIDER%",
+            "packageId": "dev.eden.eden_nightly",
+            "activity": "org.yuzu.yuzu_emu.activities.EmulationActivity"
           }
         },
         {

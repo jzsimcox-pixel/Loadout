@@ -169,6 +169,16 @@
         }
       ]
     },
+    "Eden Nightly": {
+      "files": [
+        {
+          "template": "eden/config.ini.patch",
+          "root": "{{INTERNAL}}/Android/data/{{PKG}}/files",
+          "path": "config/config.ini",
+          "mode": "merge-ini"
+        }
+      ]
+    },
     "ARMSX2": {
       "files": [
         {

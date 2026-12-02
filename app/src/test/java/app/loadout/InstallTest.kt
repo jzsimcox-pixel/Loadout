@@ -231,6 +231,22 @@ class SourceTest {
     }
 
     @Test
+    fun edenNightlyIsSetUpTheWayEdenIs() {
+        val nightly = catalog.byId("switch")!!.alternates.first { it.name == "Eden Nightly" }
+        // ES-DE has no entry of its own for the nightly app, so Loadout describes one.
+        val spec = nightly.esde!!
+        assertEquals("Eden Nightly (Standalone)", spec.label)
+        assertTrue(spec.command.startsWith("%EMULATOR_${spec.find}% "))
+        assertEquals("org.yuzu.yuzu_emu.activities.EmulationActivity", spec.activity)
+        // Its settings file and its saves are found by the same rules, inside its own folder.
+        val templates = app.loadout.data.Templates.parse(File("src/main/assets/templates/templates.json").readText()).emulators
+        assertEquals(templates.getValue("Eden"), templates.getValue("Eden Nightly"))
+        val backups = app.loadout.data.BackupMaps.parse(File("src/main/assets/backup.json").readText()).emulators
+        assertEquals(backups.getValue("Eden").roots, backups.getValue("Eden Nightly").roots)
+        assertTrue(backups.getValue("Eden Nightly").roots.all { "{{PKG}}" in it.path })
+    }
+
+    @Test
     fun githubSourcesUseGithub() {
         val source = catalog.byId("ps2")!!.emulator.source!!
         assertEquals("https://api.github.com/repos/ARMSX2/ARMSX2/releases/latest", GitHubReleases.latestUrl(source))

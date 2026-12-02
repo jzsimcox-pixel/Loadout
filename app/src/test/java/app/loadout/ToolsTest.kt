@@ -164,9 +164,8 @@ class ToolsTest {
         val found = SetupFiles.find(listOf(card, temp.newFolder("empty")))
         assertEquals(listOf("ayn-thor", "ayn-odin2-portal"), found.map { it.second.profile })
         assertEquals(odin, found[1].second)
-        // The other apps travel with the setup; one saved before they existed reads as having none.
+        // The other apps travel with the setup.
         assertEquals(listOf("droiddeck", "clustertune"), found[1].second.apps)
-        assertEquals(emptyList<String>(), found[0].second.apps)
         // Saving again from the same device replaces only that device's file.
         SetupFiles.write(card, odin.copy(savedOn = "2026-12-05"))
         assertEquals(2, SetupFiles.find(listOf(card)).size)

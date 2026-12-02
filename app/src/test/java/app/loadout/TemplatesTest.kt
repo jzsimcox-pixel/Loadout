@@ -55,7 +55,7 @@ class TemplatesTest {
     @Test
     fun applyingEveryTemplateToAFreshDeviceThenPlanningAgainChangesNothing() {
         val internal = temp.root
-        val values = mapOf(
+        val shared = mapOf(
             "INTERNAL" to internal.path,
             "PKG" to "pkg",
             "RETROARCH_DIR" to "${internal.path}/RetroArch",
@@ -64,9 +64,12 @@ class TemplatesTest {
         // Pretend each emulator has run once and created its folders.
         File(internal, "RetroArch").mkdirs()
         File(internal, "Armsx2").mkdirs()
-        File(internal, "Android/data/pkg/files").mkdirs()
 
         for ((name, emulator) in manifest.emulators) {
+            // Each emulator is its own app with its own folder: Eden and Eden Nightly share a template, not a file.
+            val pkg = "pkg." + name.lowercase().filter { it.isLetterOrDigit() }
+            File(internal, "Android/data/$pkg/files").mkdirs()
+            val values = shared + ("PKG" to pkg)
             val read = { path: String -> File(dir, path).takeIf { it.isFile }?.readText() }
             val first = SettingsPlanner.plan(name, emulator, values, readTemplate = read)
             assertEquals(name, SettingsStatus.READY, first.status)

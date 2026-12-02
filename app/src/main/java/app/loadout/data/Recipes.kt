@@ -100,6 +100,22 @@ data class SystemRecipe(
     val folderGames: Boolean = false,
 )
 
+/**
+ * An app Loadout can install that is not the emulator of one of the systems, such as a PC game
+ * launcher or a tuning tool.
+ *
+ * group: the heading it is listed under. about: one line on what it does.
+ * needs: what to know before using it, shown on its own page.
+ */
+@Serializable
+data class ExtraApp(
+    val id: String,
+    val group: String,
+    val about: String,
+    val needs: String = "",
+    val app: Emulator,
+)
+
 /** An ES-DE theme Loadout can download. sizeMb is approximate and only shown to the user. */
 @Serializable
 data class ThemeOption(
@@ -113,8 +129,15 @@ data class Catalog(
     val version: Int,
     val systems: List<SystemRecipe>,
     val themes: List<ThemeOption> = emptyList(),
+    val apps: List<ExtraApp> = emptyList(),
 ) {
     fun byId(id: String): SystemRecipe? = systems.firstOrNull { it.id == id }
+
+    fun appById(id: String): ExtraApp? = apps.firstOrNull { it.id == id }
+
+    /** Everything Loadout knows how to install: each system's emulators, then the other apps. */
+    val installable: List<Emulator>
+        get() = systems.flatMap { listOf(it.emulator) + it.alternates } + apps.map { it.app }
 }
 
 object Recipes {

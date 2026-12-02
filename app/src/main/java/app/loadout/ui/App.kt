@@ -101,6 +101,7 @@ private sealed interface Screen {
     data object Systems : Screen
     data class Detail(val systemId: String, val fromReview: Boolean) : Screen
     data object Review : Screen
+    data class Extra(val appId: String) : Screen
     data object Esde : Screen
     data object Bios : Screen
     data object Tools : Screen
@@ -121,6 +122,9 @@ private sealed interface Screen {
 private const val WALK_PLACE = "walk"
 private const val WALK_FRESH = "walk-fresh"
 private const val WALK_BY_HAND = "walk-by-hand"
+
+/** Where the other apps in the setup (PC game launchers, tools) are kept, one id per line. */
+private const val EXTRAS = "extras"
 
 @Composable
 fun LoadoutApp(
@@ -148,6 +152,9 @@ fun LoadoutApp(
     var rescanCount by remember { mutableIntStateOf(0) }
     // null means the user has never chosen, so the card scan decides the starting set.
     var selected by remember { mutableStateOf(Prefs.loadSelection(context)) }
+    var extras by remember {
+        mutableStateOf(Prefs.loadOption(context, EXTRAS)?.split("\n")?.filter { it.isNotBlank() }?.toSet() ?: emptySet())
+    }
 
     LaunchedEffect(resumeCount, rescanCount) {
         hasAccess = Storage.hasAccess()
@@ -285,6 +292,12 @@ fun LoadoutApp(
         return (listOf(recipe.emulator) + recipe.alternates).firstOrNull { it.name == name } ?: recipe.emulator
     }
 
+    /** Adds one of the other apps (a PC game launcher, a tool) to the setup, or takes it out. */
+    fun toggleExtra(id: String) {
+        extras = if (id in extras) extras - id else extras + id
+        Prefs.saveOption(context, EXTRAS, extras.joinToString("\n"))
+    }
+
     fun toggle(id: String) {
         val current = selected ?: emptySet()
         val next = if (id in current) current - id else current + id
@@ -413,6 +426,8 @@ fun LoadoutApp(
             choices[id] = name
             Prefs.saveEmulatorChoice(context, id, name)
         }
+        extras = setup.apps.filter { catalog.appById(it) != null }.toSet()
+        Prefs.saveOption(context, EXTRAS, extras.joinToString("\n"))
         return next.size
     }
 
@@ -425,6 +440,7 @@ fun LoadoutApp(
             savedOn = java.time.LocalDate.now().toString(),
             systems = systems.map { it.id },
             emulators = systems.associate { it.id to chosenEmulator(it).name },
+            apps = catalog.apps.filter { it.id in extras }.map { it.id },
         )
     }
 
@@ -622,6 +638,7 @@ fun LoadoutApp(
         }
         screen = when {
             current is Screen.Detail && current.fromReview -> Screen.Review
+            current is Screen.Extra -> Screen.Review
             current == Screen.Esde || current == Screen.Drivers || current == Screen.Updates -> Screen.Review
             current == Screen.Tools -> Screen.Review
             current is Screen.Detail || current == Screen.Review -> Screen.Systems
@@ -635,7 +652,7 @@ fun LoadoutApp(
         Screen.Detect, Screen.Walk -> Section.DEVICE
         Screen.Systems -> Section.SYSTEMS
         is Screen.Detail -> if (shown.fromReview) Section.SETUP else Section.SYSTEMS
-        Screen.Review -> Section.SETUP
+        Screen.Review, is Screen.Extra -> Section.SETUP
         Screen.Esde -> Section.ESDE
         Screen.Bios -> Section.BIOS
         Screen.Settings -> Section.SETTINGS
@@ -704,7 +721,8 @@ fun LoadoutApp(
 
     // The emulators this setup uses. A quiet look for their updates feeds the sidebar's count;
     // it is skipped when a look from the last few hours is still good.
-    val setupEmulators = catalog.systems.filter { it.id in chosen }.map { chosenEmulator(it) }
+    val setupEmulators = catalog.systems.filter { it.id in chosen }.map { chosenEmulator(it) } +
+        catalog.apps.filter { it.id in extras }.map { it.app }
     val setupNames = setupEmulators.map { it.name }
     LaunchedEffect(setupNames, resumeCount) {
         if (setupEmulators.isNotEmpty()) {
@@ -883,6 +901,8 @@ fun LoadoutApp(
             Screen.Review -> {
                 LaunchedEffect(chosen, resumeCount) {
                     catalog.systems.filter { it.id in chosen }.forEach { InstallManager.refresh(context, chosenEmulator(it)) }
+                    // Every other app is listed whether or not it is in the setup, so each is looked for.
+                    catalog.apps.forEach { InstallManager.refresh(context, it.app) }
                 }
                 ReviewScreen(
                     catalog = catalog,
@@ -890,10 +910,45 @@ fun LoadoutApp(
                     selected = chosen,
                     installStates = InstallManager.states,
                     emulatorFor = { chosenEmulator(it) },
+                    extras = extras,
                     onOpen = { screen = Screen.Detail(it, fromReview = true) },
+                    onOpenApp = { screen = Screen.Extra(it) },
                     onFoldersCreated = { rescanCount += 1 },
                     onBack = { screen = Screen.Systems },
                 )
+            }
+
+            is Screen.Extra -> {
+                val extra = catalog.appById(current.appId)
+                if (extra == null) {
+                    screen = Screen.Review
+                } else {
+                    LaunchedEffect(extra.id, resumeCount) { InstallManager.refresh(context, extra.app) }
+                    ExtraScreen(
+                        extra = extra,
+                        on = extra.id in extras,
+                        installState = InstallManager.states[extra.app.name] ?: InstallState.Idle,
+                        notice = InstallManager.notices[extra.app.name],
+                        onInstall = { InstallManager.install(context, extra.app) },
+                        onAllowInstalls = {
+                            try {
+                                context.startActivity(InstallManager.permissionIntent(context))
+                            } catch (_: ActivityNotFoundException) {
+                                // No such settings page on this device. Android will ask during the install instead.
+                            }
+                        },
+                        onCancelInstall = { InstallManager.cancel(context, extra.app) },
+                        onOpenPage = { url ->
+                            try {
+                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                            } catch (_: ActivityNotFoundException) {
+                                // No browser on this device.
+                            }
+                        },
+                        onToggle = { toggleExtra(extra.id) },
+                        onBack = { screen = Screen.Review },
+                    )
+                }
             }
 
             Screen.Esde -> {
@@ -1226,7 +1281,7 @@ fun LoadoutApp(
             }
 
             Screen.Updates -> {
-                val emulators = catalog.systems.filter { it.id in chosen }.map { chosenEmulator(it) }
+                val emulators = setupEmulators
                 // Coming back from Android's install prompt counts as a resume, which rechecks.
                 // How many emulators are at rest. It changes each time a check or an install finishes,
                 // which is when the list has to be read again: Android reports an install as done a

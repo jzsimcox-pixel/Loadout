@@ -17,6 +17,8 @@ data class SetupFile(
     val savedOn: String,
     val systems: List<String>,
     val emulators: Map<String, String> = emptyMap(),
+    /** The other apps in the setup, by id: PC game launchers and tools. */
+    val apps: List<String> = emptyList(),
     val options: Map<String, String> = emptyMap(),
 )
 

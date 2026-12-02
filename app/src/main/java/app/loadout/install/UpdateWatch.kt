@@ -86,7 +86,7 @@ object UpdateWatch {
 
     private fun watched(context: Context, catalog: Catalog): List<Emulator> {
         val names = Prefs.loadOption(context, WATCHED)?.split("\n")?.filter { it.isNotBlank() }.orEmpty()
-        val all = catalog.systems.flatMap { listOf(it.emulator) + it.alternates }
+        val all = catalog.installable
         return names.mapNotNull { name -> all.firstOrNull { it.name == name } }
     }
 

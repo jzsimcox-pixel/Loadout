@@ -2,6 +2,8 @@ package app.loadout
 
 import app.loadout.data.Recipes
 import app.loadout.device.DeviceProfiles
+import app.loadout.install.GitHubReleases
+import app.loadout.install.ReleaseAsset
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -55,8 +57,7 @@ class CatalogTest {
 
     @Test
     fun everySourceIsUsable() {
-        val emulators = catalog.systems.flatMap { listOf(it.emulator) + it.alternates }
-        for (emulator in emulators) {
+        for (emulator in catalog.installable) {
             val source = emulator.source ?: continue
             when (source.type) {
                 "github" -> assertTrue(emulator.name, Regex("[\\w.-]+/[\\w.-]+").matches(source.repo))
@@ -78,6 +79,42 @@ class CatalogTest {
             source.assets.forEach { Regex(it.match) }
         }
     }
+
+    @Test
+    fun otherAppsAreListedOnceWithSomewhereToGetThem() {
+        assertEquals(listOf("droiddeck", "gamenative", "gamehub", "clustertune"), catalog.apps.map { it.id })
+        // An app's name is how its install is tracked, so none may share one with an emulator.
+        val names = catalog.installable.map { it.name }
+        for (item in catalog.apps) {
+            assertEquals(item.id, 1, names.count { it == item.app.name })
+            assertTrue(item.id, item.group in setOf("PC games", "Tools"))
+            assertTrue(item.id, item.about.isNotBlank() && item.about.length <= 110)
+            val source = item.app.source ?: throw AssertionError("${item.id} has no source")
+            // Every one has a page to open, whether or not Loadout can also download it.
+            assertTrue(item.id, source.url.startsWith("https://"))
+            assertTrue(item.id, item.app.packages.isNotEmpty())
+        }
+        assertEquals(false, extra("gamehub").app.source?.downloadable)
+        assertEquals("gamehub", catalog.appById("gamehub")?.id)
+        assertEquals(null, catalog.appById("nes"))
+    }
+
+    @Test
+    fun eachAppsReleaseFileIsTheOnePicked() {
+        fun pick(id: String, vararg files: String): String? = GitHubReleases.pickAsset(
+            files.map { ReleaseAsset(it, "https://example.com/$it") },
+            extra(id).app.source?.assets.orEmpty(),
+            sdk = 35,
+        )?.name
+        assertEquals("DroidDeck-0.7.11.apk", pick("droiddeck", "runtime-arm64.tar.zst", "DroidDeck-0.7.11.apk", "DroidDeck-0.7.11.apk.sha256"))
+        // A release that is not the app itself offers nothing to install.
+        assertEquals(null, pick("droiddeck", "gamescope-3.16.29-p6.tar.zst", "gamescope-debug.apk"))
+        // The build for headsets is passed over, whichever is listed first.
+        assertEquals("gamenative-v1.4.1.apk", pick("gamenative", "gamenative-v1.4.1-legacy-xr.apk", "gamenative-v1.4.1.apk"))
+        assertEquals("ClusterTune-v1.5.0.apk", pick("clustertune", "ClusterTune-v1.5.0.apk", "ClusterTune-v1.5.0.apk.sha256"))
+    }
+
+    private fun extra(id: String) = catalog.appById(id) ?: throw AssertionError("No app $id")
 
     @Test
     fun knownDevicesMatchTheirProfiles() {

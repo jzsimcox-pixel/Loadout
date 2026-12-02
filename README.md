@@ -14,6 +14,9 @@ This is a work in progress.
 - Installs and updates emulators that have a download source set up
   (Nintendo DS, 3DS and PlayStation 2 so far). Android asks before each install.
 - Creates missing system folders on the card after showing the list.
+- Lists a few apps that are not emulators at the end of "Your setup": PC game
+  apps (DroidDeck, GameNative, GameHub) and the ClusterTune tuning tool. Each
+  comes from its own project's releases, or its official page is opened.
 
 ## ES-DE
 

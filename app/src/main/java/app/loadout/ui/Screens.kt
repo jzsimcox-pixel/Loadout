@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.loadout.data.Catalog
 import app.loadout.data.Emulator
+import app.loadout.data.ExtraApp
 import app.loadout.data.SystemRecipe
 import app.loadout.debug.LinkChecks
 import app.loadout.debug.LinkStep
@@ -599,6 +600,141 @@ fun DetailScreen(
     }
 }
 
+/** The page of an app that is not a system's emulator: what it is, what it needs, and its install. */
+@Composable
+fun ExtraScreen(
+    extra: ExtraApp,
+    on: Boolean,
+    installState: InstallState,
+    notice: String?,
+    onInstall: () -> Unit,
+    onAllowInstalls: () -> Unit,
+    onCancelInstall: () -> Unit,
+    onOpenPage: (String) -> Unit,
+    onToggle: () -> Unit,
+    onBack: () -> Unit,
+) {
+    val app = extra.app
+    val primaryFocus = remember { FocusRequester() }
+    LaunchedEffect(extra.id) { requestFocusSafely(primaryFocus) }
+    // An app that another source keeps updated gets no install button: Loadout leaves it alone.
+    val managedElsewhere = installState is InstallState.Installed && installState.managedBy != null
+    val source = app.source
+    val showInstallButton = source?.downloadable == true && !managedElsewhere
+    val showPageButton = source != null && source.url.isNotBlank() && installState !is InstallState.Installed &&
+        (!source.downloadable || installState is InstallState.Failed)
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Palette.Bg)
+            .padding(ScreenPadding),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        TopBar("Your setup / ${app.name}", "Loadout")
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f),
+            horizontalArrangement = Arrangement.spacedBy(24.dp),
+        ) {
+            Column(
+                modifier = Modifier
+                    .width(200.dp)
+                    .fillMaxHeight()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(Palette.Surface)
+                    .border(1.dp, Palette.Border, RoundedCornerShape(14.dp))
+                    .padding(16.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Label(app.name, size = 24.sp, weight = FontWeight.Bold)
+                Label(extra.group, size = 13.sp, color = Palette.Muted)
+                StatusLine(on, if (on) "In your setup" else "Not in your setup")
+                StatusLine(
+                    installState is InstallState.Installed,
+                    if (installState is InstallState.Installed) "Installed" else "Not found on this device",
+                )
+            }
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Label(extra.about, size = 14.sp)
+                if (extra.needs.isNotBlank()) {
+                    Label(extra.needs, size = 13.sp, color = Palette.Muted)
+                }
+                Label(
+                    installStatusText(app, installState),
+                    size = 13.sp,
+                    color = if (installState is InstallState.Failed) Palette.Warn else Palette.Text,
+                )
+                if (notice != null) {
+                    Label("Update check failed: $notice", size = 13.sp, color = Palette.Warn)
+                }
+                Label(
+                    if (on) {
+                        "It is in your setup, so guided setup installs it and Updates watches it."
+                    } else {
+                        "Add it to your setup and guided setup installs it on the next handheld too."
+                    },
+                    size = 13.sp,
+                    color = Palette.Muted,
+                )
+                Spacer(Modifier.height(2.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    if (showInstallButton) {
+                        ActionButton(
+                            text = when (installState) {
+                                InstallState.NeedsPermission -> "Allow installs"
+                                InstallState.Checking, is InstallState.Downloading, InstallState.Installing -> "Working…"
+                                InstallState.WaitingForApproval -> "Try again"
+                                is InstallState.Installed -> "Check for update"
+                                else -> "Install ${app.name}"
+                            },
+                            onClick = when {
+                                installState == InstallState.NeedsPermission -> onAllowInstalls
+                                installState.busy -> ({})
+                                else -> onInstall
+                            },
+                            primary = installState !is InstallState.Installed && !installState.busy,
+                            modifier = Modifier.focusRequester(primaryFocus),
+                        )
+                    }
+                    if (installState == InstallState.WaitingForApproval) {
+                        ActionButton(text = "Cancel install", onClick = onCancelInstall)
+                    }
+                    if (showPageButton) {
+                        ActionButton(
+                            text = "Open download page",
+                            onClick = { onOpenPage(source?.url.orEmpty()) },
+                            primary = !showInstallButton,
+                            modifier = if (showInstallButton) Modifier else Modifier.focusRequester(primaryFocus),
+                        )
+                    }
+                    ActionButton(
+                        text = if (on) "Remove from setup" else "Add to setup",
+                        onClick = onToggle,
+                        textColor = if (on) Palette.Warn else Palette.Text,
+                        modifier = if (showInstallButton || showPageButton) Modifier else Modifier.focusRequester(primaryFocus),
+                    )
+                    ActionButton(text = "Back", onClick = onBack)
+                }
+            }
+        }
+        BottomBar {
+            KeyHint("A", "Select")
+            KeyHint("B", "Back")
+            Spacer(Modifier.weight(1f))
+            Label("Removing an app from your setup doesn't uninstall it.", size = 13.sp, color = Palette.Muted)
+        }
+    }
+}
+
 private fun installStatusText(emulator: Emulator, state: InstallState): String = when (state) {
     InstallState.Idle ->
         if (emulator.source == null) {
@@ -685,12 +821,15 @@ fun ReviewScreen(
     selected: Set<String>,
     installStates: Map<String, InstallState>,
     emulatorFor: (SystemRecipe) -> Emulator,
+    extras: Set<String>,
     onOpen: (String) -> Unit,
+    onOpenApp: (String) -> Unit,
     onFoldersCreated: () -> Unit,
     onBack: () -> Unit,
 ) {
     val scan = volume?.card
     val chosen = catalog.systems.filter { it.id in selected }
+    val appCount = catalog.apps.count { it.id in extras }
     val missing = remember(volume, selected) {
         if (volume != null) FolderPlanner.plan(volume.root, volume.card, catalog, selected) else emptyList()
     }
@@ -706,12 +845,15 @@ fun ReviewScreen(
             .padding(ScreenPadding),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        TopBar(if (confirming) "Create folders" else "Your setup", "${chosen.size} systems")
+        TopBar(
+            if (confirming) "Create folders" else "Your setup",
+            if (appCount == 0) "${chosen.size} systems" else "${chosen.size} systems · ${plural(appCount, "app", "apps")}",
+        )
         Label(
             text = when {
                 confirming -> "Loadout will create these empty folders. Nothing that exists is changed."
                 notice != null -> notice.orEmpty()
-                else -> "Open a system to install its emulator. Systems without an installer yet are marked."
+                else -> "Open a system to install its emulator. PC game apps and tools are at the end of the list."
             },
             size = 13.sp,
             color = Palette.Muted,
@@ -763,6 +905,35 @@ fun ReviewScreen(
                         modifier = if (index == 0) Modifier.focusRequester(firstFocus) else Modifier,
                         mark = if (state is InstallState.Installed && scan?.folderFor(recipe.id) != null) RowMark.DONE else RowMark.NONE,
                     )
+                }
+                // Apps that are not a system's emulator, under the heading each belongs to.
+                var firstApp = chosen.isEmpty()
+                for ((group, members) in catalog.apps.groupBy { it.group }) {
+                    Label(
+                        group.uppercase(),
+                        size = 11.sp,
+                        color = Palette.Muted,
+                        weight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(start = 10.dp, top = 14.dp, bottom = 2.dp),
+                    )
+                    for (extra in members) {
+                        val state = installStates[extra.app.name] ?: InstallState.Idle
+                        val on = extra.id in extras
+                        val status = when {
+                            state is InstallState.Installed -> "installed"
+                            state is InstallState.Failed -> "install failed"
+                            state.busy -> "working…"
+                            else -> "not installed"
+                        }
+                        SetupRow(
+                            name = extra.app.name,
+                            value = "${if (on) "In your setup" else "Not in your setup"} · $status · ${extra.about}",
+                            onClick = { onOpenApp(extra.id) },
+                            modifier = if (firstApp) Modifier.focusRequester(firstFocus) else Modifier,
+                            mark = if (on && state is InstallState.Installed) RowMark.DONE else RowMark.NONE,
+                        )
+                        firstApp = false
+                    }
                 }
             }
         }

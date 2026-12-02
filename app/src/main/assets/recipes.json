@@ -1119,5 +1119,89 @@
       "repo": "anthonycaccese/alekfull-nx-es-de",
       "sizeMb": 85
     }
+  ],
+  "apps": [
+    {
+      "id": "droiddeck",
+      "group": "PC games",
+      "about": "Runs Valve's Steam client on the handheld and plays your Steam games on it, with no PC.",
+      "needs": "Needs an Adreno 730 or newer graphics chip and about 3 GB free. It downloads its Linux runtime the first time it opens, so stay on Wi-Fi. On Android 14 and newer, turn on \"Disable child process restrictions\" in Developer options.",
+      "app": {
+        "name": "DroidDeck",
+        "source": {
+          "type": "github",
+          "repo": "Droid-Deck/DroidDeck",
+          "url": "https://github.com/Droid-Deck/DroidDeck/releases",
+          "assets": [
+            {
+              "match": "^DroidDeck-[0-9.]+\\.apk$"
+            }
+          ]
+        },
+        "packages": [
+          "com.droiddeck.launcher"
+        ]
+      }
+    },
+    {
+      "id": "gamenative",
+      "group": "PC games",
+      "about": "Plays the PC games you own on Steam, Epic, GOG and Amazon on the handheld, with cloud saves.",
+      "needs": "You sign in to each store inside the app. How well a game runs depends on the game.",
+      "app": {
+        "name": "GameNative",
+        "source": {
+          "type": "github",
+          "repo": "utkarshdalal/GameNative",
+          "url": "https://github.com/utkarshdalal/GameNative/releases",
+          "assets": [
+            {
+              "match": "^gamenative-v[0-9.]+\\.apk$"
+            }
+          ]
+        },
+        "packages": [
+          "app.gamenative"
+        ]
+      }
+    },
+    {
+      "id": "gamehub",
+      "group": "PC games",
+      "about": "GameSir's PC game launcher, with Steam sign-in and its own game settings.",
+      "needs": "Loadout can't download GameHub itself, so it opens GameSir's own download page. GameHub needs an account and is not open source.",
+      "app": {
+        "name": "GameHub",
+        "source": {
+          "type": "page",
+          "url": "https://gamehub.gamesir.com/"
+        },
+        "packages": [
+          "com.xiaoji.egggame"
+        ]
+      }
+    },
+    {
+      "id": "clustertune",
+      "group": "Tools",
+      "about": "Caps how fast the processor and graphics chip may run, per game, to save battery and heat.",
+      "needs": "Works on AYN and Retroid handhelds without root. It asks for \"Display over other apps\" and notifications the first time it opens. Its Stock profile puts the normal limits back.",
+      "app": {
+        "name": "ClusterTune",
+        "source": {
+          "type": "github",
+          "repo": "AurelioB/ClusterTune",
+          "url": "https://github.com/AurelioB/ClusterTune/releases",
+          "assets": [
+            {
+              "match": "^ClusterTune-v[0-9.]+\\.apk$"
+            }
+          ]
+        },
+        "packages": [
+          "com.aure.clustertune"
+        ]
+      }
+    }
   ]
 }

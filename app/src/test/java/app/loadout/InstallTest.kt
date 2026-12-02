@@ -211,6 +211,26 @@ class SourceTest {
     }
 
     @Test
+    fun edenNightlyComesFromEdensOwnNightlyReleases() {
+        val switch = catalog.byId("switch")!!
+        val nightly = switch.alternates.first { it.name == "Eden Nightly" }
+        val source = nightly.source!!
+        assertEquals("https://git.eden-emu.dev/api/v1/repos/eden-ci/nightly/releases/latest", GitHubReleases.latestUrl(source))
+        fun pick(vararg names: String) =
+            GitHubReleases.pickAsset(names.map { ReleaseAsset(it, "https://example.invalid/$it") }, source.assets, 35)?.name
+        // The build that poses as another game is published as "optimized" and is passed over.
+        assertEquals(
+            "Eden-Android-ef22d01ad2-standard.apk",
+            pick("Eden-Android-ef22d01ad2-legacy.apk", "Eden-Android-ef22d01ad2-optimized.apk", "Eden-Android-ef22d01ad2-standard.apk"),
+        )
+        assertEquals(null, pick("Eden-Android-ef22d01ad2-legacy.apk", "Eden-Android-ef22d01ad2-optimized.apk"))
+        // It installs as its own app beside Eden, so neither is taken for the other.
+        assertEquals(true, app.loadout.install.AppMatcher.matches(nightly, "Eden Nightly"))
+        assertEquals(false, app.loadout.install.AppMatcher.matches(nightly, "Eden"))
+        assertEquals(false, app.loadout.install.AppMatcher.matches(switch.emulator, "Eden Nightly"))
+    }
+
+    @Test
     fun githubSourcesUseGithub() {
         val source = catalog.byId("ps2")!!.emulator.source!!
         assertEquals("https://api.github.com/repos/ARMSX2/ARMSX2/releases/latest", GitHubReleases.latestUrl(source))

@@ -844,6 +844,23 @@
       },
       "alternates": [
         {
+          "name": "Eden Nightly",
+          "source": {
+            "type": "gitea",
+            "host": "git.eden-emu.dev",
+            "repo": "eden-ci/nightly",
+            "url": "https://eden-emu.dev/downloads/",
+            "assets": [
+              {
+                "match": "standard"
+              },
+              {
+                "match": "^(?!.*(legacy|spoof|optimized|x86|chromeos)).*\\.apk$"
+              }
+            ]
+          }
+        },
+        {
           "name": "Kenji-NX"
         }
       ],

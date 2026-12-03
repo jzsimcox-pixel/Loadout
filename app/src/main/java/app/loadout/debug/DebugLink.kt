@@ -134,6 +134,33 @@ object DebugLink {
         }
         if (manager.isConnected) return LinkResult.Ready
         if (wirelessDebuggingOn(app) == false && wasPaired(app)) setWirelessDebugging(app, true)
+        var result = search(app, manager, searchMillis)
+        // After a restart or a change of Wi-Fi, Android can leave wireless debugging switched on
+        // without announcing it, and then nothing finds it. Switching it off and on again makes
+        // it announce itself, so Loadout does that once when it is allowed to.
+        if (result == LinkResult.NotFound && wasPaired(app) && canToggleWireless(app)) {
+            val owned = ownsWireless
+            setWirelessDebugging(app, false)
+            pause(1200)
+            setWirelessDebugging(app, true)
+            pause(1500)
+            // Whether it is Loadout's to switch off afterwards is as it was before.
+            ownsWireless = owned
+            result = search(app, manager, searchMillis)
+        }
+        return result
+    }
+
+    private fun pause(millis: Long) {
+        try {
+            Thread.sleep(millis)
+        } catch (_: InterruptedException) {
+            Thread.currentThread().interrupt()
+        }
+    }
+
+    /** One look for wireless debugging on this device, connecting when it is found. */
+    private fun search(app: Context, manager: LoadoutAdb, searchMillis: Long): LinkResult {
         return try {
             if (manager.connectTls(app, searchMillis)) verify(app) else LinkResult.Failed("Android refused the connection.")
         } catch (_: AdbPairingRequiredException) {

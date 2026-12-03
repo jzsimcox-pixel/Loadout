@@ -27,4 +27,21 @@ object LinkSteps {
         checks.paired -> LinkStep.CONNECT
         else -> LinkStep.PAIR
     }
+
+    /**
+     * What to tell the user when wireless debugging could not be found.
+     * wireless: what Android says about the switch now. restarted: Loadout already switched it
+     * off and on again itself.
+     */
+    fun notFound(wireless: Boolean?, restarted: Boolean): String = when {
+        // Android switches it back off on a Wi-Fi network it has not been told to trust.
+        wireless == false ->
+            "Android switched wireless debugging back off. It does that on a Wi-Fi network it hasn't approved: " +
+                "switch Wireless debugging on in Developer options and choose \"Always allow on this network\" when Android asks."
+        restarted ->
+            "Loadout couldn't find wireless debugging, even after switching it off and on again. " +
+                "Turn Wi-Fi off and on, then try again."
+        else ->
+            "Loadout couldn't find wireless debugging. In Developer options, switch Wireless debugging off and on again, then try again."
+    }
 }

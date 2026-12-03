@@ -1935,8 +1935,10 @@ fun LoadoutApp(
                                     DebugLink.markPaired(context, false)
                                     null
                                 }
-                                LinkResult.NotFound ->
-                                    "Loadout couldn't find wireless debugging. Check it is switched on in Developer options, then try again."
+                                LinkResult.NotFound -> LinkSteps.notFound(
+                                    wireless = DebugLink.wirelessDebuggingOn(context),
+                                    restarted = DebugLink.canToggleWireless(context),
+                                )
                                 is LinkResult.Failed -> "That didn't connect: ${result.message}"
                             }
                             checks = DebugLink.checks(context, error)

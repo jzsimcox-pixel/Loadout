@@ -4,6 +4,7 @@ import app.loadout.debug.LinkChecks
 import app.loadout.debug.LinkStep
 import app.loadout.debug.LinkSteps
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LinkStepsTest {
@@ -56,5 +57,17 @@ class LinkStepsTest {
     fun aPairedDeviceDoesNotNeedNotifications() {
         val checks = fresh.copy(developer = true, wifi = true, wireless = true, paired = true)
         assertEquals(LinkStep.CONNECT, LinkSteps.next(checks))
+    }
+
+    @Test
+    fun aSearchThatFindsNothingSaysWhatToTryNext() {
+        // Android took the switch back: the network has to be approved, which only the user can do.
+        assertTrue("Always allow" in LinkSteps.notFound(wireless = false, restarted = true))
+        // Loadout already switched it off and on, so the user isn't told to do the same again.
+        val restarted = LinkSteps.notFound(wireless = true, restarted = true)
+        assertTrue("Wi-Fi off and on" in restarted)
+        assertTrue("off and on again, then try again" !in restarted)
+        // Without the right to flip the switch, that is the user's first thing to try.
+        assertTrue("switch Wireless debugging off and on again" in LinkSteps.notFound(wireless = null, restarted = false))
     }
 }

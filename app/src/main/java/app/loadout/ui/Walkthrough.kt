@@ -204,6 +204,9 @@ fun WalkSetupScreen(
     zips: List<Pair<String, String>> = emptyList(),
     message: String? = null,
     onUnpack: (Int) -> Unit = {},
+    apps: List<Pair<String, String>> = emptyList(),
+    appsOn: Set<String> = emptySet(),
+    onToggleApp: (String) -> Unit = {},
 ) {
     WalkFrame(
         step = WalkStep.SETUP,
@@ -248,6 +251,27 @@ fun WalkSetupScreen(
                                 onClick = { onToggleKind(kind.kind.id) },
                             )
                         }
+                    }
+                }
+            }
+            // The apps that are not emulators: PC game launchers and tools, by id and name.
+            if (apps.isNotEmpty()) {
+                Label(
+                    "Apps to install as well. Tick the ones you want on this handheld.",
+                    size = 12.sp,
+                    color = Palette.Muted,
+                    maxLines = 2,
+                    modifier = Modifier.padding(start = 10.dp, end = 10.dp, top = 10.dp, bottom = 6.dp),
+                )
+                FlowRow(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 10.dp, end = 8.dp, bottom = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    for ((id, name) in apps) {
+                        Chip(text = name, on = id in appsOn, onClick = { onToggleApp(id) })
                     }
                 }
             }

@@ -184,4 +184,16 @@ class WalkTest {
         val command = QuietInstall.command("/sdcard/Loadout/.install/a b.apk", "/data/local/tmp/x.apk") { "'$it'" }
         assertEquals("cp '/sdcard/Loadout/.install/a b.apk' '/data/local/tmp/x.apk' && pm install -r '/data/local/tmp/x.apk' 2>&1; rm -f '/data/local/tmp/x.apk'", command)
     }
+
+    @Test
+    fun theAppsTickedStartFromTheSetupPicked() {
+        val known = listOf("droiddeck", "gamenative", "gamehub", "clustertune")
+        val saved = SetupFile(device = "Old", profile = "old", savedOn = "2026-12-01", systems = listOf("nes"), apps = listOf("droiddeck", "gone"))
+        // A saved setup brings its own apps, less any Loadout no longer knows.
+        assertEquals(setOf("droiddeck"), Walks.apps(saved, setOf("clustertune"), known))
+        // One saved before apps existed brings none, whatever is in Loadout now.
+        assertEquals(emptySet<String>(), Walks.apps(saved.copy(apps = emptyList()), setOf("clustertune"), known))
+        // With no saved setup, the ticks are what is in Loadout now.
+        assertEquals(setOf("clustertune"), Walks.apps(null, setOf("clustertune"), known))
+    }
 }

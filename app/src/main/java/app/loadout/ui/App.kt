@@ -225,6 +225,8 @@ fun LoadoutApp(
     var walkPicked by remember { mutableIntStateOf(0) }
     var walkBackup by remember { mutableStateOf<FoundBackup?>(null) }
     var walkOffKinds by remember { mutableStateOf(setOf(BackupKind.OTHER.id)) }
+    // The apps ticked on the setup step. Null until the user changes one, so the ticks follow the setup picked.
+    var walkApps by remember { mutableStateOf<Set<String>?>(null) }
     var walkReplace by remember { mutableStateOf(false) }
     var walkRestore by remember { mutableStateOf<RestoreView>(RestoreView.Loading) }
     var walkPlan by remember { mutableStateOf<ApplyPlan?>(null) }
@@ -1674,12 +1676,20 @@ fun LoadoutApp(
                     }
                     val index = walkPicked.coerceIn(0, maxOf(0, walkOptions.size - 1))
                     val option = walkOptions.getOrNull(index)
+                    val appsOn = walkApps ?: Walks.apps(option?.setup, extras, catalog.apps.map { it.id })
                     WalkSetupScreen(
                         options = walkOptions,
                         picked = index,
                         kinds = option?.backup?.let { Walks.kinds(it) }.orEmpty(),
                         offKinds = walkOffKinds,
-                        onPick = { walkPicked = it },
+                        onPick = {
+                            // Another setup brings its own apps, so the ticks start again from it.
+                            if (it != index) walkApps = null
+                            walkPicked = it
+                        },
+                        apps = catalog.apps.map { it.id to it.app.name },
+                        appsOn = appsOn,
+                        onToggleApp = { walkApps = if (it in appsOn) appsOn - it else appsOn + it },
                         zips = walkZips.map { "${it.manifest.device} · ${it.manifest.savedOn}" to "${sizeText(it.bytes)} in ${it.file.name} · A to unpack it" },
                         message = walkWorking ?: walkMessage,
                         onUnpack = { index ->
@@ -1709,6 +1719,10 @@ fun LoadoutApp(
                         onToggleKind = { walkOffKinds = if (it in walkOffKinds) walkOffKinds - it else walkOffKinds + it },
                         onNext = {
                             option?.setup?.let { useSetup(it) }
+                            // The apps ticked here are the setup's apps from now on.
+                            extras = appsOn
+                            Prefs.saveOption(context, EXTRAS, extras.joinToString("\n"))
+                            walkApps = null
                             walkBackup = option?.backup
                             // Another device's files are meant to win here; this device's own are kept unless asked.
                             walkReplace = option?.backup?.manifest?.profile?.let { it != device.profileId } ?: false

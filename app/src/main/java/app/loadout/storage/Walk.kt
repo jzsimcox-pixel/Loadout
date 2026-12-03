@@ -20,6 +20,13 @@ class WalkKind(val kind: BackupKind, val files: Int, val bytes: Long)
 
 /** The parts of the walkthrough that need no Android, so they can be tested. */
 object Walks {
+    /**
+     * The apps ticked for a setup before the user changes anything: the ones the saved setup
+     * names, or the ones in Loadout now when no saved setup is used. known: every app's id.
+     */
+    fun apps(setup: SetupFile?, current: Set<String>, known: List<String>): Set<String> =
+        (setup?.apps?.toSet() ?: current).filter { it in known }.toSet()
+
     /** The newest backup made on the device a setup was saved on. backups come newest first. */
     fun backupFor(setup: SetupFile, backups: List<FoundBackup>): FoundBackup? =
         backups.firstOrNull { it.manifest.profile == setup.profile }

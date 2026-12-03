@@ -923,6 +923,7 @@ fun LoadoutApp(
                 AppsScreen(
                     apps = catalog.apps,
                     extras = extras,
+                    installStates = InstallManager.states,
                     onOpen = { screen = Screen.Extra(it) },
                     onBack = { screen = Screen.Detect },
                 )

@@ -605,10 +605,10 @@ fun DetailScreen(
 fun AppsScreen(
     apps: List<ExtraApp>,
     extras: Set<String>,
+    installStates: Map<String, InstallState>,
     onOpen: (String) -> Unit,
     onBack: () -> Unit,
 ) {
-    val installStates = InstallManager.states
     val firstFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) { requestFocusSafely(firstFocus) }
     val inSetup = apps.count { it.id in extras }
@@ -752,7 +752,7 @@ fun ExtraScreen(
                 }
                 Label(
                     if (on) {
-                        "It is in your setup, so guided setup installs it and Updates watches it."
+                        "It is in your setup, so guided setup installs it and Updates watches it. Removing it from your setup doesn't uninstall it."
                     } else {
                         "Add it to your setup and guided setup installs it on the next handheld too."
                     },
@@ -796,7 +796,6 @@ fun ExtraScreen(
                         textColor = if (on) Palette.Warn else Palette.Text,
                         modifier = if (showInstallButton || showPageButton) Modifier else Modifier.focusRequester(primaryFocus),
                     )
-                    ActionButton(text = "Back", onClick = onBack)
                 }
             }
         }
@@ -804,7 +803,8 @@ fun ExtraScreen(
             KeyHint("A", "Select")
             KeyHint("B", "Back")
             Spacer(Modifier.weight(1f))
-            Label("Removing an app from your setup doesn't uninstall it.", size = 13.sp, color = Palette.Muted)
+            // Back sits here, away from the other buttons, so their row fits whatever they say.
+            ActionButton(text = "Back", onClick = onBack)
         }
     }
 }

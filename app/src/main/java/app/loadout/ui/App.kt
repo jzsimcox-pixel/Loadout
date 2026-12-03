@@ -101,6 +101,7 @@ private sealed interface Screen {
     data object Systems : Screen
     data class Detail(val systemId: String, val fromReview: Boolean) : Screen
     data object Review : Screen
+    data object Apps : Screen
     data class Extra(val appId: String) : Screen
     data object Esde : Screen
     data object Bios : Screen
@@ -638,7 +639,7 @@ fun LoadoutApp(
         }
         screen = when {
             current is Screen.Detail && current.fromReview -> Screen.Review
-            current is Screen.Extra -> Screen.Review
+            current is Screen.Extra -> Screen.Apps
             current == Screen.Esde || current == Screen.Drivers || current == Screen.Updates -> Screen.Review
             current == Screen.Tools -> Screen.Review
             current is Screen.Detail || current == Screen.Review -> Screen.Systems
@@ -652,7 +653,8 @@ fun LoadoutApp(
         Screen.Detect, Screen.Walk -> Section.DEVICE
         Screen.Systems -> Section.SYSTEMS
         is Screen.Detail -> if (shown.fromReview) Section.SETUP else Section.SYSTEMS
-        Screen.Review, is Screen.Extra -> Section.SETUP
+        Screen.Review -> Section.SETUP
+        Screen.Apps, is Screen.Extra -> Section.APPS
         Screen.Esde -> Section.ESDE
         Screen.Bios -> Section.BIOS
         Screen.Settings -> Section.SETTINGS
@@ -684,6 +686,7 @@ fun LoadoutApp(
                 Prefs.saveSelection(context, chosen)
                 screen = Screen.Review
             }
+            Section.APPS -> screen = Screen.Apps
             Section.ESDE -> {
                 esdeView = EsdeView.Loading
                 esdeMessage = null
@@ -901,8 +904,6 @@ fun LoadoutApp(
             Screen.Review -> {
                 LaunchedEffect(chosen, resumeCount) {
                     catalog.systems.filter { it.id in chosen }.forEach { InstallManager.refresh(context, chosenEmulator(it)) }
-                    // Every other app is listed whether or not it is in the setup, so each is looked for.
-                    catalog.apps.forEach { InstallManager.refresh(context, it.app) }
                 }
                 ReviewScreen(
                     catalog = catalog,
@@ -910,18 +911,27 @@ fun LoadoutApp(
                     selected = chosen,
                     installStates = InstallManager.states,
                     emulatorFor = { chosenEmulator(it) },
-                    extras = extras,
                     onOpen = { screen = Screen.Detail(it, fromReview = true) },
-                    onOpenApp = { screen = Screen.Extra(it) },
                     onFoldersCreated = { rescanCount += 1 },
                     onBack = { screen = Screen.Systems },
+                )
+            }
+
+            Screen.Apps -> {
+                // Every app is listed whether or not it is in the setup, so each is looked for.
+                LaunchedEffect(resumeCount) { catalog.apps.forEach { InstallManager.refresh(context, it.app) } }
+                AppsScreen(
+                    apps = catalog.apps,
+                    extras = extras,
+                    onOpen = { screen = Screen.Extra(it) },
+                    onBack = { screen = Screen.Detect },
                 )
             }
 
             is Screen.Extra -> {
                 val extra = catalog.appById(current.appId)
                 if (extra == null) {
-                    screen = Screen.Review
+                    screen = Screen.Apps
                 } else {
                     LaunchedEffect(extra.id, resumeCount) { InstallManager.refresh(context, extra.app) }
                     ExtraScreen(
@@ -946,7 +956,7 @@ fun LoadoutApp(
                             }
                         },
                         onToggle = { toggleExtra(extra.id) },
-                        onBack = { screen = Screen.Review },
+                        onBack = { screen = Screen.Apps },
                     )
                 }
             }

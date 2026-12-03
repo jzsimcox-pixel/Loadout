@@ -50,6 +50,7 @@ enum class Section(val title: String) {
     DEVICE("Device"),
     SYSTEMS("Systems"),
     SETUP("Your setup"),
+    APPS("Apps"),
     ESDE("ES-DE"),
     BIOS("BIOS files"),
     SETTINGS("Settings"),
@@ -114,6 +115,13 @@ private fun SectionIcon(section: Section, color: Color, size: Dp = 18.dp) {
                     dot(0.14f, y)
                     stroke(0.36f, y, 0.90f, y)
                 }
+            }
+            Section.APPS -> {
+                // A tile with a play mark.
+                box(0.10f, 0.10f, 0.80f, 0.80f, 0.16f)
+                stroke(0.40f, 0.32f, 0.68f, 0.50f)
+                stroke(0.68f, 0.50f, 0.40f, 0.68f)
+                stroke(0.40f, 0.68f, 0.40f, 0.32f)
             }
             Section.ESDE -> {
                 box(0.08f, 0.14f, 0.84f, 0.54f)

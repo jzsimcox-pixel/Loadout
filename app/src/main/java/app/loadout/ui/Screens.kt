@@ -600,6 +600,80 @@ fun DetailScreen(
     }
 }
 
+/** The apps that are not a system's emulator: PC game launchers and tools, under the heading each belongs to. */
+@Composable
+fun AppsScreen(
+    apps: List<ExtraApp>,
+    extras: Set<String>,
+    onOpen: (String) -> Unit,
+    onBack: () -> Unit,
+) {
+    val installStates = InstallManager.states
+    val firstFocus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { requestFocusSafely(firstFocus) }
+    val inSetup = apps.count { it.id in extras }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Palette.Bg)
+            .padding(ScreenPadding),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        TopBar("Apps", "$inSetup of ${apps.size} in your setup")
+        Label(
+            "PC game apps and tools. Open one to install it. Add it to your setup and guided setup installs it on the next handheld too.",
+            size = 13.sp,
+            color = Palette.Muted,
+        )
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .clip(RoundedCornerShape(14.dp))
+                .background(Palette.Surface)
+                .border(1.dp, Palette.Border, RoundedCornerShape(14.dp))
+                .padding(horizontal = 8.dp, vertical = 4.dp)
+                .verticalScroll(rememberScrollState()),
+        ) {
+            var first = true
+            for ((group, members) in apps.groupBy { it.group }) {
+                Label(
+                    group.uppercase(),
+                    size = 11.sp,
+                    color = Palette.Muted,
+                    weight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(start = 10.dp, top = 10.dp, bottom = 2.dp),
+                )
+                for (extra in members) {
+                    val state = installStates[extra.app.name] ?: InstallState.Idle
+                    val on = extra.id in extras
+                    val status = when {
+                        state is InstallState.Installed -> "Installed"
+                        state is InstallState.Failed -> "Install failed"
+                        state.busy -> "Working…"
+                        else -> "Not installed"
+                    }
+                    SetupRow(
+                        name = extra.app.name,
+                        value = "$status${if (on) " · in your setup" else ""} · ${extra.about}",
+                        onClick = { onOpen(extra.id) },
+                        modifier = if (first) Modifier.focusRequester(firstFocus) else Modifier,
+                        mark = if (state is InstallState.Installed) RowMark.DONE else RowMark.NONE,
+                    )
+                    first = false
+                }
+            }
+        }
+        BottomBar {
+            KeyHint("A", "Open")
+            KeyHint("B", "Back")
+            Spacer(Modifier.weight(1f))
+            ActionButton(text = "Back", onClick = onBack)
+        }
+    }
+}
+
 /** The page of an app that is not a system's emulator: what it is, what it needs, and its install. */
 @Composable
 fun ExtraScreen(
@@ -631,7 +705,7 @@ fun ExtraScreen(
             .padding(ScreenPadding),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        TopBar("Your setup / ${app.name}", "Loadout")
+        TopBar("Apps / ${app.name}", "Loadout")
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -821,15 +895,12 @@ fun ReviewScreen(
     selected: Set<String>,
     installStates: Map<String, InstallState>,
     emulatorFor: (SystemRecipe) -> Emulator,
-    extras: Set<String>,
     onOpen: (String) -> Unit,
-    onOpenApp: (String) -> Unit,
     onFoldersCreated: () -> Unit,
     onBack: () -> Unit,
 ) {
     val scan = volume?.card
     val chosen = catalog.systems.filter { it.id in selected }
-    val appCount = catalog.apps.count { it.id in extras }
     val missing = remember(volume, selected) {
         if (volume != null) FolderPlanner.plan(volume.root, volume.card, catalog, selected) else emptyList()
     }
@@ -845,15 +916,12 @@ fun ReviewScreen(
             .padding(ScreenPadding),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        TopBar(
-            if (confirming) "Create folders" else "Your setup",
-            if (appCount == 0) "${chosen.size} systems" else "${chosen.size} systems · ${plural(appCount, "app", "apps")}",
-        )
+        TopBar(if (confirming) "Create folders" else "Your setup", "${chosen.size} systems")
         Label(
             text = when {
                 confirming -> "Loadout will create these empty folders. Nothing that exists is changed."
                 notice != null -> notice.orEmpty()
-                else -> "Open a system to install its emulator. PC game apps and tools are at the end of the list."
+                else -> "Open a system to install its emulator. Systems without an installer yet are marked."
             },
             size = 13.sp,
             color = Palette.Muted,
@@ -905,35 +973,6 @@ fun ReviewScreen(
                         modifier = if (index == 0) Modifier.focusRequester(firstFocus) else Modifier,
                         mark = if (state is InstallState.Installed && scan?.folderFor(recipe.id) != null) RowMark.DONE else RowMark.NONE,
                     )
-                }
-                // Apps that are not a system's emulator, under the heading each belongs to.
-                var firstApp = chosen.isEmpty()
-                for ((group, members) in catalog.apps.groupBy { it.group }) {
-                    Label(
-                        group.uppercase(),
-                        size = 11.sp,
-                        color = Palette.Muted,
-                        weight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(start = 10.dp, top = 14.dp, bottom = 2.dp),
-                    )
-                    for (extra in members) {
-                        val state = installStates[extra.app.name] ?: InstallState.Idle
-                        val on = extra.id in extras
-                        val status = when {
-                            state is InstallState.Installed -> "installed"
-                            state is InstallState.Failed -> "install failed"
-                            state.busy -> "working…"
-                            else -> "not installed"
-                        }
-                        SetupRow(
-                            name = extra.app.name,
-                            value = "${if (on) "In your setup" else "Not in your setup"} · $status · ${extra.about}",
-                            onClick = { onOpenApp(extra.id) },
-                            modifier = if (firstApp) Modifier.focusRequester(firstFocus) else Modifier,
-                            mark = if (on && state is InstallState.Installed) RowMark.DONE else RowMark.NONE,
-                        )
-                        firstApp = false
-                    }
                 }
             }
         }

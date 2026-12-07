@@ -3,6 +3,7 @@ package app.loadout
 import app.loadout.debug.LinkChecks
 import app.loadout.debug.LinkStep
 import app.loadout.debug.LinkSteps
+import app.loadout.debug.PairKeys
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -69,5 +70,23 @@ class LinkStepsTest {
         assertTrue("off and on again, then try again" !in restarted)
         // Without the right to flip the switch, that is the user's first thing to try.
         assertTrue("switch Wireless debugging off and on again" in LinkSteps.notFound(wireless = null, restarted = false))
+    }
+
+    @Test
+    fun theKeypadBuildsTheCodeOneKeyAtATime() {
+        var typed = ""
+        for (key in listOf(9, 4, 3)) typed = PairKeys.press(typed, key)
+        assertEquals("943", typed)
+        assertEquals("943 ···", PairKeys.shown(typed))
+        // Delete takes one digit back, and does nothing to an empty code.
+        assertEquals("94", PairKeys.press(typed, PairKeys.DELETE))
+        assertEquals("", PairKeys.press("", PairKeys.DELETE))
+        for (key in listOf(3, 8, 4)) typed = PairKeys.press(typed, key)
+        assertTrue(PairKeys.complete(typed))
+        assertEquals("943 384", PairKeys.shown(typed))
+        // A seventh digit, or a key that is not one, is ignored.
+        assertEquals(typed, PairKeys.press(typed, 5))
+        assertEquals("94", PairKeys.press("94", 12))
+        assertEquals("··· ···", PairKeys.shown(""))
     }
 }

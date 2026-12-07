@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The panel behind the pairing keypad. Its own colours, so it reads the same in a light or dark shade. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="#FF0E1A4A" />
+    <corners android:radius="10dp" />
+</shape>

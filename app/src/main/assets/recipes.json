@@ -863,9 +863,12 @@
             "label": "Eden Nightly (Standalone)",
             "find": "EDEN-NIGHTLY",
             "command": "%EMULATOR_EDEN-NIGHTLY% %ACTION%=android.nfc.action.TECH_DISCOVERED %DATA%=%ROMPROVIDER%",
-            "packageId": "dev.eden.eden_nightly",
+            "packageId": "dev.eden.eden_emulator.nightly",
             "activity": "org.yuzu.yuzu_emu.activities.EmulationActivity"
-          }
+          },
+          "packages": [
+            "dev.eden.eden_emulator.nightly"
+          ]
         },
         {
           "name": "Kenji-NX"

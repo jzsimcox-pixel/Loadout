@@ -53,6 +53,7 @@ import app.loadout.debug.PairingService
 import app.loadout.device.DeviceDetector
 import app.loadout.install.AppMatcher
 import app.loadout.install.BackupHookup
+import app.loadout.install.CoreInstall
 import app.loadout.install.BackupView
 import app.loadout.install.BiosHookup
 import app.loadout.install.BiosView
@@ -180,6 +181,7 @@ fun LoadoutApp(
     var biosMessage by remember { mutableStateOf<String?>(null) }
     var biosReload by remember { mutableIntStateOf(0) }
     var toolsMessage by remember { mutableStateOf<String?>(null) }
+    var coresWorking by remember { mutableStateOf(false) }
     var toolsReload by remember { mutableIntStateOf(0) }
     var savedSetups by remember { mutableStateOf<List<Pair<File, SetupFile>>>(emptyList()) }
     var shaderSetup by remember { mutableStateOf<ShaderSetup?>(null) }
@@ -726,6 +728,17 @@ fun LoadoutApp(
 
     // The emulators this setup uses. A quiet look for their updates feeds the sidebar's count;
     // it is skipped when a look from the last few hours is still good.
+    /** Each system of the setup with the emulator chosen for it, as ES-DE is asked about it. */
+    fun esdePicks(): List<EsdePick> = catalog.systems.filter { it.id in chosen }.map { recipe ->
+        val emulator = chosenEmulator(recipe)
+        EsdePick(
+            recipe = recipe,
+            emulator = emulator,
+            folderName = volume?.card?.folderFor(recipe.id)?.name,
+            installedPackage = Prefs.loadPackageId(context, emulator.name),
+        )
+    }
+
     val setupEmulators = catalog.systems.filter { it.id in chosen }.map { chosenEmulator(it) } +
         catalog.apps.filter { it.id in extras }.map { it.app }
     val setupNames = setupEmulators.map { it.name }
@@ -965,15 +978,7 @@ fun LoadoutApp(
             }
 
             Screen.Esde -> {
-                val picks = catalog.systems.filter { it.id in chosen }.map { recipe ->
-                    val emulator = chosenEmulator(recipe)
-                    EsdePick(
-                        recipe = recipe,
-                        emulator = emulator,
-                        folderName = volume?.card?.folderFor(recipe.id)?.name,
-                        installedPackage = Prefs.loadPackageId(context, emulator.name),
-                    )
-                }
+                val picks = esdePicks()
                 LaunchedEffect(esdeReload, resumeCount) {
                     esdeView = withContext(Dispatchers.IO) { EsdeHookup.load(context, picks) }
                 }
@@ -1012,6 +1017,23 @@ fun LoadoutApp(
                     Triple("Menu look", "its style, colours and icons") { openRetroArch(Screen.Look) },
                     Triple("Shaders", "a TV or handheld-screen look, for every core or just one") { openRetroArch(Screen.Shaders) },
                     Triple("Overlays", "a bezel around the game, such as a Game Boy or an old TV") { openRetroArch(Screen.Overlays) },
+                    Triple("Cores", "download and install the cores your systems use, through wireless debugging") {
+                        if (!coresWorking) {
+                            coresWorking = true
+                            toolsMessage = "Working out which cores your systems use…"
+                            val picks = esdePicks()
+                            scope.launch {
+                                toolsMessage = withContext(Dispatchers.IO) {
+                                    try {
+                                        CoreInstall.run(context, catalog, picks) { line -> scope.launch { toolsMessage = line } }
+                                    } catch (error: Throwable) {
+                                        "That didn't work: ${error.message ?: error.javaClass.simpleName}."
+                                    }
+                                }
+                                coresWorking = false
+                            }
+                        }
+                    },
                 )
                 ToolsScreen(
                     title = "RetroArch",

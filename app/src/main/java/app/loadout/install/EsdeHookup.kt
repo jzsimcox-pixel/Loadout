@@ -2,6 +2,7 @@ package app.loadout.install
 
 import android.content.Context
 import app.loadout.data.SystemRecipe
+import app.loadout.storage.CoreNeed
 import app.loadout.storage.EsdeCommand
 import app.loadout.storage.EsdePick
 import app.loadout.storage.EsdePlanner
@@ -133,6 +134,12 @@ object EsdeHookup {
             currentTheme != null && it != currentTheme && File(data, "themes/$it").isDirectory
         }
         return EsdeView.Ready(EsdePlanner.plan(picks, systems, data), currentTheme, offer)
+    }
+
+    /** The RetroArch cores the picks need, or null when ES-DE's list of systems can't be read. */
+    fun cores(context: Context, picks: List<EsdePick>): List<CoreNeed>? {
+        val loaded = read(context) ?: return null
+        return EsdePlanner.cores(picks, loaded.systems, loaded.data)
     }
 
     /** Switches ES-DE to the given theme folder. Returns false when nothing could be changed. */

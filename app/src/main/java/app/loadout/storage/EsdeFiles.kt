@@ -230,6 +230,22 @@ object EsdePlanner {
         return (override ?: commands.first()) to (override != null)
     }
 
+    /**
+     * The RetroArch cores these picks launch games with: the core named by the command ES-DE
+     * uses for each system now, or by the one Loadout would switch it to.
+     */
+    fun cores(picks: List<EsdePick>, systems: Map<String, List<EsdeCommand>>, dataDir: File): List<CoreNeed> =
+        Cores.merge(
+            picks.mapNotNull { pick ->
+                val name = esdeName(pick.recipe, pick.folderName, systems) ?: return@mapNotNull null
+                val commands = systems.getValue(name)
+                val (current, _) = effective(commands, gamelist(dataDir, name))
+                val chosen = if (EsdeMatcher.satisfies(pick.emulator, current)) current else EsdeMatcher.find(pick.emulator, commands)
+                val file = chosen?.let { Cores.fileIn(it.command) } ?: return@mapNotNull null
+                CoreNeed(file, chosen.label, listOf(pick.recipe.code))
+            },
+        )
+
     fun plan(picks: List<EsdePick>, systems: Map<String, List<EsdeCommand>>, dataDir: File): List<EsdeRow> =
         picks.map { pick ->
             val title = "${pick.recipe.code} · ${pick.recipe.name}"

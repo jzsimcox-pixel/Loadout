@@ -182,6 +182,7 @@ manifest = {
         "RETROARCH_DIR": "RetroArch's folder on internal storage or the card",
         "RETROARCH_DATA": "RetroArch's own app data folder",
         "PS2_BIOS_FILE": "file name of the PS2 BIOS Loadout found",
+        "PSP_DIR": "the PSP folder PPSSPP was pointed at",
     },
     # root: a folder the emulator creates itself. Loadout only writes when it exists.
     # path: the file inside root. mode: how the template is combined with what is there.
@@ -213,6 +214,13 @@ manifest = {
         "Eden": {
             "files": [{"template": "eden/config.ini.patch", "root": "{{INTERNAL}}/Android/data/{{PKG}}/files",
                        "path": "config/config.ini", "mode": "merge-ini"}],
+        },
+        # Written by hand, not copied from a device: Vulkan, four times the PSP's own resolution
+        # on a 1080-line screen, and no touch controls. PPSSPP keeps its folder where the user chose.
+        "PPSSPP": {
+            "files": [{"template": "ppsspp/ppsspp.ini", "root": "{{PSP_DIR}}",
+                       "path": "SYSTEM/ppsspp.ini", "mode": "merge-ini"}],
+            "resolution": [{"file": "ppsspp/ppsspp.ini", "key": "Graphics/InternalResolution"}],
         },
         # The nightly build is its own app with its own folder, and reads the same file.
         "Eden Nightly": {

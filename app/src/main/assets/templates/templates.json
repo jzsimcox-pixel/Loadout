@@ -8,7 +8,8 @@
     "PKG": "the emulator's Android package name",
     "BIOS_DIR": "the BIOS folder Loadout found or created",
     "RETROARCH_DIR": "RetroArch's folder on internal storage or the card",
-    "PS2_BIOS_FILE": "file name of the PS2 BIOS Loadout found"
+    "PS2_BIOS_FILE": "file name of the PS2 BIOS Loadout found",
+    "PSP_DIR": "the PSP folder PPSSPP was pointed at"
   },
   "emulators": {
     "RetroArch": {
@@ -166,6 +167,22 @@
           "root": "{{INTERNAL}}/Android/data/{{PKG}}/files",
           "path": "config/config.ini",
           "mode": "merge-ini"
+        }
+      ]
+    },
+    "PPSSPP": {
+      "files": [
+        {
+          "template": "ppsspp/ppsspp.ini",
+          "root": "{{PSP_DIR}}",
+          "path": "SYSTEM/ppsspp.ini",
+          "mode": "merge-ini"
+        }
+      ],
+      "resolution": [
+        {
+          "file": "ppsspp/ppsspp.ini",
+          "key": "Graphics/InternalResolution"
         }
       ]
     },

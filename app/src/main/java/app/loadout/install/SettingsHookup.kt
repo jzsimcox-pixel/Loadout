@@ -10,6 +10,8 @@ import app.loadout.debug.DebugLink
 import app.loadout.debug.LinkResult
 import app.loadout.device.DeviceInfo
 import app.loadout.storage.Prefs
+import app.loadout.storage.PspFolder
+import app.loadout.storage.Storage
 import app.loadout.storage.ResolutionFit
 import app.loadout.storage.SettingsPlanner
 import app.loadout.storage.TemplateOptions
@@ -73,6 +75,7 @@ object SettingsHookup {
                     "PKG" to installed.packageId,
                     "RETROARCH_DIR" to File(internal, "RetroArch").path,
                     "RETROARCH_DATA" to "/data/user/0/${installed.packageId}",
+                    "PSP_DIR" to PspFolder.find(File(internal), installed.packageId, Storage.volumeRoots(context).filter { it.path != internal }).path,
                 ) + listOfNotNull(
                     Prefs.loadBiosDir(context)?.let { "BIOS_DIR" to it },
                     Prefs.loadEmulatorBios(context, name)?.let { "PS2_BIOS_FILE" to it },

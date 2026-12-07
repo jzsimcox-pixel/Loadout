@@ -3,6 +3,7 @@ package app.loadout
 import app.loadout.data.Recipes
 import app.loadout.data.Templates
 import app.loadout.install.AppMatcher
+import app.loadout.storage.PspFolder
 import app.loadout.storage.SettingsPlanner
 import app.loadout.storage.SettingsStatus
 import org.junit.Assert.assertEquals
@@ -56,6 +57,7 @@ class TemplatesTest {
     fun applyingEveryTemplateToAFreshDeviceThenPlanningAgainChangesNothing() {
         val internal = temp.root
         val shared = mapOf(
+            "PSP_DIR" to File(internal, "PSP").path,
             "INTERNAL" to internal.path,
             "PKG" to "pkg",
             "RETROARCH_DIR" to "${internal.path}/RetroArch",
@@ -83,5 +85,21 @@ class TemplatesTest {
             assertEquals(name, SettingsStatus.MATCHES, second.status)
             assertTrue(name, second.files.isEmpty())
         }
+    }
+
+    @Test
+    fun ppssppsFolderIsFoundWhereverItWasPut() {
+        val internal = temp.newFolder("device")
+        val card = temp.newFolder("card")
+        val own = File(internal, "Android/data/org.ppsspp.ppsspp/files")
+        // Never opened: its own folder is where a new PPSSPP starts.
+        assertEquals(File(own, "PSP"), PspFolder.find(internal, "org.ppsspp.ppsspp", listOf(card)))
+        // A PSP folder on the card that PPSSPP has used is found.
+        File(card, "PSP/SYSTEM").mkdirs()
+        assertEquals(File(card, "PSP"), PspFolder.find(internal, "org.ppsspp.ppsspp", listOf(card)))
+        // The folder PPSSPP itself wrote down wins over any guess.
+        own.mkdirs()
+        File(own, "memstick_dir.txt").writeText("${internal.path}/Games\n")
+        assertEquals(File(internal, "Games/PSP"), PspFolder.find(internal, "org.ppsspp.ppsspp", listOf(card)))
     }
 }

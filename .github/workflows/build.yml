@@ -45,10 +45,21 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # The main branch keeps the tested download. Work on any other branch gets a download
+          # of its own, so an unfinished build never replaces the one that is known to work.
+          if [ "$GITHUB_REF_NAME" = "main" ]; then
+            TAG=test-build
+            TITLE="Test build"
+            NOTES="Latest tested build, from the main branch. Download loadout-test.apk below and install it."
+          else
+            TAG=work-build
+            TITLE="Work in progress build"
+            NOTES="Latest work in progress, from branch $GITHUB_REF_NAME. It may not have been tried on a device yet. Download loadout-test.apk below and install it."
+          fi
           cp app/build/outputs/apk/debug/app-debug.apk loadout-test.apk
-          gh release delete test-build --yes --cleanup-tag || true
-          gh release create test-build loadout-test.apk \
+          gh release delete "$TAG" --yes --cleanup-tag || true
+          gh release create "$TAG" loadout-test.apk \
             --prerelease \
             --target "$GITHUB_SHA" \
-            --title "Test build" \
-            --notes "Latest test build from branch $GITHUB_REF_NAME. Download loadout-test.apk below and install it."
+            --title "$TITLE" \
+            --notes "$NOTES"
